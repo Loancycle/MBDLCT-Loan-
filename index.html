@@ -597,7 +597,7 @@
   const lastDayOfMonth = (y, m) => new Date(y, m+1, 0).getDate();
   const sameDay = (a,b) => a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
 
-  // ROUNDS UP TO NEAREST CUTOFF (Used only for 15-day terms and Public Calculator)
+  // ROUNDS UP TO NEAREST CUTOFF (5, 10, 15, 20, 25, 30 or last day of month)
   function roundUpCutoff(target) {
     let y = target.getFullYear(), m = target.getMonth();
     let curDay = target.getDate();
@@ -616,82 +616,6 @@
       curDay = 1;
     }
     return target;
-  }
-
-  // MASTER DATE FUNCTION
-  function getDueDate(originDate, paymentNumber, is15, frequency) {
-    let targetYear = originDate.getFullYear();
-    let targetMonth = originDate.getMonth();
-    
-    if (is15) {
-      const tempDate = addDays(originDate, 15);
-      return roundUpCutoff(tempDate);
-    }
-
-    if (frequency === 'biMonthly') {
-      const startDay = originDate.getDate();
-      
-      let bracketOffset = 0; 
-      let firstCutoff = 0;
-
-      if (startDay <= 5) { bracketOffset = 2; firstCutoff = 20; } 
-      else if (startDay <= 10) { bracketOffset = 3; firstCutoff = 25; } 
-      else if (startDay <= 15) { bracketOffset = 4; firstCutoff = 30; } 
-      else if (startDay <= 20) { bracketOffset = 1; firstCutoff = 5; } 
-      else if (startDay <= 25) { bracketOffset = 2; firstCutoff = 10; } 
-      else { bracketOffset = 3; firstCutoff = 15; } 
-
-      let totalSteps = bracketOffset + (paymentNumber - 1);
-      
-      let monthAdd = Math.floor(totalSteps / 2);
-      let isSecondHalf = totalSteps % 2 !== 0;
-
-      if (startDay > 25 && firstCutoff === 15) { monthAdd += 1; }
-      if (startDay > 20 && startDay <= 25 && firstCutoff === 10) { monthAdd += 1; }
-      if (startDay > 15 && startDay <= 20 && firstCutoff === 5) { monthAdd += 1; }
-
-      targetMonth += monthAdd;
-      targetYear += Math.floor(targetMonth / 12);
-      targetMonth = targetMonth % 12;
-
-      let targetDay = 0;
-      let cutoffA = 0;
-      let cutoffB = 0;
-
-      if (firstCutoff === 5) { cutoffA = 5; cutoffB = 20; }
-      else if (firstCutoff === 10) { cutoffA = 10; cutoffB = 25; }
-      else if (firstCutoff === 15) { cutoffA = 15; cutoffB = 30; }
-      else if (firstCutoff === 20) { cutoffA = 20; cutoffB = 5; }
-      else if (firstCutoff === 25) { cutoffA = 25; cutoffB = 10; }
-      else if (firstCutoff === 30) { cutoffA = 30; cutoffB = 15; }
-
-      targetDay = isSecondHalf ? cutoffB : cutoffA;
-
-      if (isSecondHalf && cutoffB < cutoffA) {
-        targetMonth += 1;
-        targetYear += Math.floor(targetMonth / 12);
-        targetMonth = targetMonth % 12;
-      }
-
-      let maxDayFinal = lastDayOfMonth(targetYear, targetMonth);
-      if (targetDay === 30 && maxDayFinal < 30) {
-        targetDay = maxDayFinal;
-      } else if (targetDay > maxDayFinal) {
-        targetDay = maxDayFinal;
-      }
-
-      return new Date(targetYear, targetMonth, targetDay, 12, 0, 0);
-    } else {
-      targetMonth += paymentNumber; 
-      targetYear += Math.floor(targetMonth / 12);
-      targetMonth = targetMonth % 12;
-      
-      let targetDay = originDate.getDate();
-      const lastDay = lastDayOfMonth(targetYear, targetMonth);
-      if (targetDay > lastDay) targetDay = lastDay;
-      
-      return new Date(targetYear, targetMonth, targetDay, 12, 0, 0);
-    }
   }
 
   function escapeHtml(str) {
@@ -862,7 +786,6 @@
     }
   }
 
-  // UPDATED: getBaseRows using the MASTER getDueDate function
   function getBaseRows(inputs) {
     let principal = Math.round(Number(inputs.amount));
     if (!Number.isFinite(principal) || principal < 1) principal = 1;
@@ -888,72 +811,49 @@
 
     const baseRows = [];
     let principalRemaining = principal;
+    let lastDueDate = release;
 
     for (let i = 1; i <= count; i++) {
-      // MASTER DATE LOGIC APPLIED HERE
-      const due = getDueDate(release, i, is15, frequency);
-      
+      let due;
+      if (is15) due = roundUpCutoff(addDays(lastDueDate, 15));
+      else due = roundUpCutoff(addDays(lastDueDate, intervalDays));
+      lastDueDate = due;
       const principalPortion = (i === count) ? principalRemaining : Math.min(principalRemaining, principalEachBase);
       principalRemaining -= principalPortion;
-      
-      baseRows.push({ 
-        key: 'row' + i, 
-        index: i, 
-        dueDate: due, 
-        principalPortion, 
-        interest: interestEach, 
-        paymentDue: principalPortion + interestEach 
-      });
+      baseRows.push({ key: 'row' + i, index: i, dueDate: due, principalPortion, interest: interestEach, paymentDue: principalPortion + interestEach });
     }
-
-    const lastDueDate = baseRows.length > 0 ? baseRows[baseRows.length - 1].dueDate : release;
-
     return { baseRows, principal, count, intervalDays, lastDueDate, interestEach, principalEachBase, release };
   }
 
   function getAllRows(inputs, rState) {
-    const { baseRows, principalEachBase, lastDueDate, interestEach, release } = getBaseRows(inputs);
-    const is15 = inputs.term === '15days';
-    const frequency = inputs.frequency || 'biMonthly';
-    const count = baseRows.length; 
-
+    const { baseRows, principalEachBase, intervalDays, lastDueDate, interestEach } = getBaseRows(inputs);
     const allRows = baseRows.map(r => ({ ...r, isExt: false, originKey: r.key }));
+    let currentLastDate = lastDueDate;
     const spawned = new Set();
-    let extCount = 0;
     let safety = 0;
 
     while (safety < 1000) {
       safety++;
       let spawnedThisPass = false;
       const snapshot = allRows.slice();
-      
       for (const row of snapshot) {
         const status = rState[row.key + '_status'] || 'pending';
         if (status !== 'overdue') continue;
         if (spawned.has(row.key)) continue;
-        
         spawned.add(row.key);
-        
-        extCount++;
-        const extPaymentNumber = count + extCount;
-        const extDue = getDueDate(release, extPaymentNumber, is15, frequency);
-        
+        const extDue = roundUpCutoff(addDays(currentLastDate, intervalDays));
+        const extIndex = allRows.length + 1;
         allRows.push({
-          key: 'ext_row' + extCount,
-          index: allRows.length + 1, 
-          dueDate: extDue, 
-          principalPortion: principalEachBase,
-          interest: interestEach, 
-          paymentDue: principalEachBase + interestEach, 
-          isExt: true, 
-          originKey: row.key
+          key: 'ext_row' + (allRows.length - baseRows.length),
+          index: extIndex, dueDate: extDue, principalPortion: principalEachBase,
+          interest: interestEach, paymentDue: principalEachBase + interestEach, isExt: true, originKey: row.key
         });
-        
+        currentLastDate = extDue;
         spawnedThisPass = true;
       }
       if (!spawnedThisPass) break;
     }
-    return { allRows, baseRows, principalEachBase, intervalDays: (inputs.frequency === 'monthly' ? 30 : 15), interestEach };
+    return { allRows, baseRows, principalEachBase, intervalDays, interestEach };
   }
 
   function collectAllDueEntries() {
@@ -1265,11 +1165,13 @@
           const amountPaid = hasOverride ? Number(amtOverride) : row.paymentDue;
           allInterestReceived += Math.max(0, amountPaid - row.principalPortion);
         } else if (status === 'overdue') {
+          // Overdue means they paid the interest/fee, but NOT the principal.
           const overdueFee = hasOverride ? Number(amtOverride) : Math.ceil(row.principalPortion * 0.10) + row.interest;
           allInterestReceived += overdueFee;
           allPrincipalLeft += row.principalPortion;
           allInterestLeft += row.interest;
         } else {
+          // Pending — still to collect principal + interest
           allPrincipalLeft += row.principalPortion;
           allInterestLeft += row.interest;
         }
@@ -1278,6 +1180,7 @@
 
     const totalPrincipalRevolving = allPrincipalReleased - principalReturned;
 
+    // Update HTML
     $('kpiAllPrincipalReleased').textContent = money(allPrincipalReleased);
     $('kpiAllInterestReceived').textContent = money(allInterestReceived);
     $('kpiAllPrincipalLeft').textContent = money(allPrincipalLeft);
