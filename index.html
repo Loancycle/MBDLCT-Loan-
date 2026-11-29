@@ -597,25 +597,69 @@
   const lastDayOfMonth = (y, m) => new Date(y, m+1, 0).getDate();
   const sameDay = (a,b) => a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
 
-  // ROUNDS UP TO NEAREST CUTOFF (5, 10, 15, 20, 25, 30 or last day of month)
+  // Rounds an initial target date up to the next valid cutoff.
   function roundUpCutoff(target) {
     let y = target.getFullYear(), m = target.getMonth();
     let curDay = target.getDate();
     for (let i = 0; i < 24; i++) {
       const lastDay = lastDayOfMonth(y, m);
       const validDays = [];
-      for (const d of [5,10,15,20,25,30]) {
+      for (const d of [5, 10, 15, 20, 25, 30]) {
         if (d === 30 && lastDay < 30) validDays.push(lastDay);
         else if (d <= lastDay) validDays.push(d);
       }
-      const uniq = [...new Set(validDays)].sort((a,b) => a-b);
+      const uniq = [...new Set(validDays)].sort((a, b) => a - b);
       for (const day of uniq) {
         if (day >= curDay) return new Date(y, m, day, 12, 0, 0);
       }
-      m++; if (m > 11) { m = 0; y++; }
+      m++;
+      if (m > 11) { m = 0; y++; }
       curDay = 1;
     }
     return target;
+  }
+
+  // Returns the next payment date in an established schedule.
+  // Bi-monthly cycles alternate between the same two cutoff dates 15 days apart.
+  // The 15th/30th cycle uses the 15th and actual month-end (including February).
+  // Monthly schedules preserve the original day-of-month anchor.
+  function nextScheduleDate(previousDate, frequency, anchorDay = 30) {
+    const y = previousDate.getFullYear();
+    const m = previousDate.getMonth();
+
+    if (frequency === 'biMonthly') {
+      const day = previousDate.getDate();
+      const monthEnd = lastDayOfMonth(y, m);
+      if (day === 5) return new Date(y, m, 20, 12, 0, 0);
+      if (day === 10) return new Date(y, m, 25, 12, 0, 0);
+      if (day === 15) return new Date(y, m, Math.min(30, monthEnd), 12, 0, 0);
+      if (day === 20 || day === 25 || day === 30 || day === monthEnd) {
+        const nextMonth = new Date(y, m + 1, 1, 12, 0, 0);
+        const nextDay = day === 20 ? 5 : day === 25 ? 10 : 15;
+        return new Date(nextMonth.getFullYear(), nextMonth.getMonth(), nextDay, 12, 0, 0);
+      }
+      return roundUpCutoff(addDays(previousDate, 15));
+    }
+
+    const nextMonth = new Date(y, m + 1, 1, 12, 0, 0);
+    const day = Math.min(anchorDay, lastDayOfMonth(nextMonth.getFullYear(), nextMonth.getMonth()));
+    return new Date(nextMonth.getFullYear(), nextMonth.getMonth(), day, 12, 0, 0);
+  }
+
+  // The first bi-monthly payment must be the cutoff strictly after release + 15 days.
+  // If the target itself lands on a cutoff, move to the following cutoff.
+  function firstBiMonthlyDate(releaseDate) {
+    const target = addDays(releaseDate, 15);
+    const inclusive = roundUpCutoff(target);
+    if (!sameDay(inclusive, target)) return inclusive;
+    return roundUpCutoff(addDays(inclusive, 1));
+  }
+
+  function firstMonthlyDate(releaseDate) {
+    const anchorDay = releaseDate.getDate() >= 29 ? 30 : (releaseDate.getDate() === 1 ? 2 : releaseDate.getDate());
+    const nextMonth = new Date(releaseDate.getFullYear(), releaseDate.getMonth() + 1, 1, 12, 0, 0);
+    const dueDay = Math.min(anchorDay, lastDayOfMonth(nextMonth.getFullYear(), nextMonth.getMonth()));
+    return { dueDate: new Date(nextMonth.getFullYear(), nextMonth.getMonth(), dueDay, 12, 0, 0), anchorDay };
   }
 
   function escapeHtml(str) {
@@ -652,9 +696,23 @@
     let principalRemaining = principal;
     let totalInterest = 0;
     let lastDueDate = release;
+    let monthlyAnchorDay = null;
 
     for (let i = 1; i <= count; i++) {
-      let due = roundUpCutoff(addDays(lastDueDate, intervalDays));
+      let due;
+      if (i === 1) {
+        if (frequency === 'biMonthly') {
+          due = firstBiMonthlyDate(lastDueDate);
+        } else {
+          const firstMonthly = firstMonthlyDate(lastDueDate);
+          due = firstMonthly.dueDate;
+          monthlyAnchorDay = firstMonthly.anchorDay;
+        }
+      } else if (frequency === 'biMonthly') {
+        due = nextScheduleDate(lastDueDate, frequency);
+      } else {
+        due = nextScheduleDate(lastDueDate, frequency, monthlyAnchorDay || 30);
+      }
       lastDueDate = due;
       const principalPortion = (i === count) ? principalRemaining : Math.min(principalRemaining, principalEachBase);
       principalRemaining -= principalPortion;
@@ -812,21 +870,36 @@
     const baseRows = [];
     let principalRemaining = principal;
     let lastDueDate = release;
+    let monthlyAnchorDay = null;
 
     for (let i = 1; i <= count; i++) {
       let due;
-      if (is15) due = roundUpCutoff(addDays(lastDueDate, 15));
-      else due = roundUpCutoff(addDays(lastDueDate, intervalDays));
+      if (i === 1) {
+        if (is15) {
+          due = roundUpCutoff(addDays(lastDueDate, intervalDays));
+        } else if (frequency === 'biMonthly') {
+          due = firstBiMonthlyDate(lastDueDate);
+        } else {
+          const firstMonthly = firstMonthlyDate(lastDueDate);
+          due = firstMonthly.dueDate;
+          monthlyAnchorDay = firstMonthly.anchorDay;
+        }
+      } else if (is15) {
+        due = roundUpCutoff(addDays(lastDueDate, 15));
+      } else {
+        due = nextScheduleDate(lastDueDate, frequency, monthlyAnchorDay || 30);
+      }
       lastDueDate = due;
       const principalPortion = (i === count) ? principalRemaining : Math.min(principalRemaining, principalEachBase);
       principalRemaining -= principalPortion;
       baseRows.push({ key: 'row' + i, index: i, dueDate: due, principalPortion, interest: interestEach, paymentDue: principalPortion + interestEach });
     }
-    return { baseRows, principal, count, intervalDays, lastDueDate, interestEach, principalEachBase, release };
+    return { baseRows, principal, count, intervalDays, lastDueDate, interestEach, principalEachBase, release, monthlyAnchorDay };
   }
 
   function getAllRows(inputs, rState) {
-    const { baseRows, principalEachBase, intervalDays, lastDueDate, interestEach } = getBaseRows(inputs);
+    const { baseRows, principalEachBase, intervalDays, lastDueDate, interestEach, monthlyAnchorDay } = getBaseRows(inputs);
+    const frequency = inputs.term === '15days' ? '15days' : (inputs.frequency || 'biMonthly');
     const allRows = baseRows.map(r => ({ ...r, isExt: false, originKey: r.key }));
     let currentLastDate = lastDueDate;
     const spawned = new Set();
@@ -841,7 +914,9 @@
         if (status !== 'overdue') continue;
         if (spawned.has(row.key)) continue;
         spawned.add(row.key);
-        const extDue = roundUpCutoff(addDays(currentLastDate, intervalDays));
+        const extDue = frequency === '15days'
+          ? roundUpCutoff(addDays(currentLastDate, intervalDays))
+          : nextScheduleDate(currentLastDate, frequency, monthlyAnchorDay || 30);
         const extIndex = allRows.length + 1;
         allRows.push({
           key: 'ext_row' + (allRows.length - baseRows.length),
@@ -878,6 +953,24 @@
     return entries;
   }
 
+  function getClientSortParts(clientName) {
+    const name = String(clientName || 'Unnamed client').trim();
+    const match = name.match(/^(\d+(?:\.\d+)?)\s+(.+)$/);
+    return match
+      ? { name: match[2].trim(), number: Number(match[1]) }
+      : { name, number: Number.NEGATIVE_INFINITY };
+  }
+
+  function compareClientRecords(a, b) {
+    const aParts = getClientSortParts(a.name);
+    const bParts = getClientSortParts(b.name);
+    const nameOrder = aParts.name.localeCompare(bParts.name, undefined, { sensitivity: 'base', numeric: true });
+    if (nameOrder !== 0) return nameOrder;
+    const numberOrder = aParts.number - bParts.number;
+    if (numberOrder !== 0) return numberOrder;
+    return String(a.name || '').localeCompare(String(b.name || ''), undefined, { sensitivity: 'base', numeric: true });
+  }
+
   function renderRecordsGrid() {
     const grid = $('recordsGrid');
     grid.innerHTML = '';
@@ -885,7 +978,7 @@
       grid.innerHTML = '<div class="empty-state" style="grid-column: 1/-1;"><i class="fas fa-users"></i><p>No saved clients yet. Click "Create New Client" to add one.</p></div>';
       return;
     }
-    savedRecords.forEach(rec => {
+    [...savedRecords].sort(compareClientRecords).forEach(rec => {
       const card = document.createElement('div');
       card.className = 'record-card' + (rec.id === currentRecordId ? ' active' : '');
       
