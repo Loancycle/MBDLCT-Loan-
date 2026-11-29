@@ -55,10 +55,10 @@
     input:focus, select:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px rgba(30,79,145,0.08); }
     .hint { font-size: 12px; color: var(--muted); margin-top: 6px; line-height: 1.4; }
 
-    .summary-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 20px; }
-    .metric { background: var(--soft); border-radius: 10px; padding: 14px 16px; }
-    .metric .label { font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.03em; color: var(--muted); }
-    .metric .value { font-size: 23px; font-weight: 700; margin-top: 6px; letter-spacing: -0.02em; overflow-wrap: anywhere; }
+    .summary-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; margin-bottom: 20px; }
+    .metric { background: var(--soft); border-radius: 10px; padding: 14px 16px; border-left: 4px solid transparent; }
+    .metric .label { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.03em; color: var(--muted); }
+    .metric .value { font-size: 20px; font-weight: 700; margin-top: 6px; letter-spacing: -0.02em; overflow-wrap: anywhere; }
 
     .table-container { overflow-x: auto; margin: 6px 0 4px; border-radius: 10px; border: 1px solid var(--line); }
     table { width: 100%; border-collapse: collapse; font-size: 14px; }
@@ -164,26 +164,41 @@
     }
 
     @media print {
-      body { background: white; padding: 0; font-size: 11px; }
-      .app { max-width: none; }
-      .no-print, .actions, .hint, .sub, .records-grid, .header-actions, .tabs { display: none !important; }
+      @page { size: A4 portrait; margin: 12mm; }
+      body { background: white; padding: 0; font-size: 11px; color: black; }
+      .app { max-width: none; margin: 0; }
+      
+      .no-print, .actions, .hint, .sub, .records-grid, .header-actions, .tabs, .modal-overlay, #publicApp, #clientsTab, #summaryTab { 
+        display: none !important; 
+      }
+      
       .tab-pane { display: block !important; }
-      .panel { border: 0; border-radius: 0; padding: 6px 0; margin: 0; box-shadow: none; }
-      .header { text-align: center; margin-bottom: 8px; }
-      .header h1 { font-size: 18px; justify-content: center; }
-      .header h1 i { display: none; }
-      .summary-grid { gap: 6px; margin-bottom: 8px; }
-      .metric { border: 1px solid #bbb; background: white; padding: 8px; }
-      .metric .value { font-size: 15px; }
-      th, td { padding: 5px 4px; }
-      th { background: #eee !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-      .print-mirror { display: inline; }
-      .print-only { display: block; }
-      .signatures { margin-top: 36px; }
-      .col-separator { border-left: 1px solid #666; }
-      .table-container { border: 1px solid #ccc; }
-      .policy-note { border-left-color: #333; }
-      @page { size: A4 landscape; margin: 10mm; }
+      #calculatorTab { display: block !important; }
+      
+      .panel { border: none; border-radius: 0; padding: 0; margin: 0; box-shadow: none; page-break-inside: avoid; }
+      .header { display: block !important; text-align: center; margin-bottom: 15px; }
+      .header h1 { font-size: 18px; justify-content: center; display: flex !important; }
+      
+      .no-print { display: none !important; }
+      .print-mirror { display: inline !important; }
+      .print-only { display: block !important; }
+      
+      .table-container { border: 1px solid #000; overflow: visible; }
+      table { font-size: 10px; width: 100%; border-collapse: collapse; }
+      th { background: #eee !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; border-bottom: 1px solid #000; padding: 5px 4px; color: black; }
+      td { padding: 5px 4px; border-bottom: 1px solid #ddd; }
+      tfoot th { border-top: 1px solid #000; background: #eee !important; }
+      
+      .summary-grid { gap: 10px; margin-bottom: 15px; }
+      .metric { border: 1px solid #ccc; background: white; padding: 10px; border-left: none; }
+      .metric .value { font-size: 14px; }
+      .metric .label { font-size: 10px; }
+      
+      .signatures { margin-top: 40px; page-break-inside: avoid; }
+      .sig { border-top: 1px solid #000; padding-top: 5px; }
+      
+      .policy-note { background: white; border-left: 2px solid #000; padding: 10px; margin-top: 20px; font-size: 10px; }
+      .col-separator { border-left: 1px solid #000; }
     }
   </style>
 </head>
@@ -192,7 +207,7 @@
 <div class="app" id="adminApp" style="display:none;">
   <div class="header">
     <div>
-      <h1><i class="fas fa-calculator"></i> MBDLCT · Admin Manager</h1>
+      <h1><i class="fas fa-calculator"></i> Admin Control Panel</h1>
       <p class="sub">Full control panel. You are currently logged in.</p>
     </div>
     <div class="header-actions no-print">
@@ -273,7 +288,7 @@
       </div>
     </section>
 
-    <section class="panel">
+    <section class="panel no-print">
       <h2><i class="fas fa-sliders-h"></i> 2. Loan Details</h2>
       <div class="grid-2">
         <div>
@@ -393,6 +408,34 @@
   </div>
 
   <div class="tab-pane" id="summaryTab">
+    
+    <!-- Cleaned up Loan Portfolio Summary -->
+    <section class="panel">
+      <h2><i class="fas fa-wallet"></i> Loan Portfolio Summary</h2>
+      <div class="summary-grid" style="margin-bottom:0;">
+        <div class="metric" style="border-left-color: var(--accent);">
+          <div class="label">1. All Principal Released</div>
+          <div class="value" id="kpiAllPrincipalReleased">₱0</div>
+        </div>
+        <div class="metric" style="border-left-color: var(--ok);">
+          <div class="label">2. All Interest Received</div>
+          <div class="value" id="kpiAllInterestReceived">₱0</div>
+        </div>
+        <div class="metric" style="border-left-color: #6e4a00;">
+          <div class="label">3. To Collect — Principal Left</div>
+          <div class="value" id="kpiAllPrincipalLeft">₱0</div>
+        </div>
+        <div class="metric" style="border-left-color: #8a6400;">
+          <div class="label">4. To Collect — Interest Left</div>
+          <div class="value" id="kpiAllInterestLeft">₱0</div>
+        </div>
+        <div class="metric" style="border-left-color: var(--danger);">
+          <div class="label">5. Total Principal Revolving</div>
+          <div class="value" id="kpiTotalPrincipalRevolving">₱0</div>
+        </div>
+      </div>
+    </section>
+
     <section class="panel">
       <h2><i class="fas fa-chart-line"></i> Monthly Financial Summary</h2>
       <div class="table-container">
@@ -410,13 +453,6 @@
         </table>
       </div>
     </section>
-
-    <div class="summary-grid" style="margin-bottom:20px;">
-      <div class="metric"><div class="label">Saved clients</div><div class="value" id="kpiClients">0</div></div>
-      <div class="metric"><div class="label">Fully Paid Clients</div><div class="value" id="kpiFullyPaid" style="color:var(--ok);">0</div></div>
-      <div class="metric"><div class="label">Due this month</div><div class="value" id="kpiDueMonth">₱0</div></div>
-      <div class="metric"><div class="label">Total Income (%)</div><div class="value" id="kpiMargin" style="color:var(--accent);">0%</div></div>
-    </div>
 
     <section class="panel">
       <div class="cal-controls">
@@ -561,24 +597,58 @@
   const lastDayOfMonth = (y, m) => new Date(y, m+1, 0).getDate();
   const sameDay = (a,b) => a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
 
-  function roundUpCutoff(target) {
-    let y = target.getFullYear(), m = target.getMonth();
-    let curDay = target.getDate();
-    for (let i = 0; i < 24; i++) {
-      const lastDay = lastDayOfMonth(y, m);
-      const validDays = [];
-      for (const d of [5,10,15,20,25,30]) {
-        if (d === 30 && lastDay < 30) validDays.push(lastDay);
-        else if (d <= lastDay) validDays.push(d);
+  // ROUNDS UP TO NEAREST CUTOFF (5, 10, 15, 20, 25, 30 or last day of month)
+  function getBaseRows(inputs) {
+    let principal = Math.round(Number(inputs.amount));
+    if (!Number.isFinite(principal) || principal < 1) principal = 1;
+    const termValue = inputs.term;
+    const is15 = termValue === '15days';
+    const months = is15 ? 0 : Math.max(1, Number(termValue) || 1);
+    const frequency = inputs.frequency || 'biMonthly';
+    const ratePct = Math.max(0, Number(inputs.rate) || 0);
+    const monthlyInterest = principal * ratePct / 100;
+
+    let count, intervalDays;
+    if (is15) { count = 1; intervalDays = 15; }
+    else if (frequency === 'biMonthly') { count = months * 2; intervalDays = 15; }
+    else { count = months; intervalDays = 30; }
+
+    let interestEach;
+    if (is15) interestEach = Math.ceil(monthlyInterest / 2);
+    else if (frequency === 'biMonthly') interestEach = Math.ceil(monthlyInterest / 2);
+    else interestEach = Math.ceil(monthlyInterest);
+
+    const principalEachBase = Math.ceil(principal / count);
+    const release = inputs.refdate ? parseDate(inputs.refdate) : new Date();
+
+    const baseRows = [];
+    let principalRemaining = principal;
+    let lastDueDate = release;
+
+    for (let i = 1; i <= count; i++) {
+      let due;
+      let targetDate = addDays(lastDueDate, intervalDays);
+      
+      // FEBRUARY SPECIAL CASE: 
+      // If adding the days pushes us into March, but we are currently in February,
+      // force the due date to the last day of February (28 or 29).
+      if (lastDueDate.getMonth() === 1 && targetDate.getMonth() === 2) {
+        const lastDayFeb = lastDayOfMonth(lastDueDate.getFullYear(), 1);
+        if (lastDueDate.getDate() < lastDayFeb) {
+           due = new Date(lastDueDate.getFullYear(), 1, lastDayFeb, 12, 0, 0);
+        } else {
+           due = roundUpCutoff(targetDate);
+        }
+      } else {
+        due = roundUpCutoff(targetDate);
       }
-      const uniq = [...new Set(validDays)].sort((a,b) => a-b);
-      for (const day of uniq) {
-        if (day >= curDay) return new Date(y, m, day, 12, 0, 0);
-      }
-      m++; if (m > 11) { m = 0; y++; }
-      curDay = 1;
+
+      lastDueDate = due;
+      const principalPortion = (i === count) ? principalRemaining : Math.min(principalRemaining, principalEachBase);
+      principalRemaining -= principalPortion;
+      baseRows.push({ key: 'row' + i, index: i, dueDate: due, principalPortion, interest: interestEach, paymentDue: principalPortion + interestEach });
     }
-    return target;
+    return { baseRows, principal, count, intervalDays, lastDueDate, interestEach, principalEachBase, release };
   }
 
   function escapeHtml(str) {
@@ -614,9 +684,11 @@
     
     let principalRemaining = principal;
     let totalInterest = 0;
+    let lastDueDate = release;
 
     for (let i = 1; i <= count; i++) {
-      let due = roundUpCutoff(addDays(release, intervalDays * i));
+      let due = roundUpCutoff(addDays(lastDueDate, intervalDays));
+      lastDueDate = due;
       const principalPortion = (i === count) ? principalRemaining : Math.min(principalRemaining, principalEachBase);
       principalRemaining -= principalPortion;
       const paymentDue = principalPortion + interestEach;
@@ -776,8 +848,8 @@
 
     for (let i = 1; i <= count; i++) {
       let due;
-      if (is15) due = roundUpCutoff(addDays(release, 15));
-      else due = roundUpCutoff(addDays(release, intervalDays * i));
+      if (is15) due = roundUpCutoff(addDays(lastDueDate, 15));
+      else due = roundUpCutoff(addDays(lastDueDate, intervalDays));
       lastDueDate = due;
       const principalPortion = (i === count) ? principalRemaining : Math.min(principalRemaining, principalEachBase);
       principalRemaining -= principalPortion;
@@ -1101,51 +1173,52 @@
     const now = new Date();
     const curYear = now.getFullYear(), curMonth = now.getMonth();
 
-    let fullyPaidCount = 0;
-    let totalProfit = 0;
-    let totalReleased = 0;
+    // Portfolio metrics
+    let allPrincipalReleased = 0;
+    let allInterestReceived = 0;
+    let allPrincipalLeft = 0;
+    let allInterestLeft = 0;
+    let principalReturned = 0;
 
     savedRecords.forEach(rec => {
       const inputs = rec.inputs || {};
       const rs = rec.recordState || {};
       const { allRows } = getAllRows(inputs, rs);
       
-      let allPaid = true;
-      let recProfit = 0;
+      const recPrincipal = Math.round(Number(inputs.amount));
+      allPrincipalReleased += recPrincipal;
 
       allRows.forEach(row => {
         const status = rs[row.key + '_status'] || 'pending';
-        
-        if (status !== 'paid') allPaid = false;
+        const amtOverride = rs[row.key + '_amount'];
+        const hasOverride = amtOverride !== undefined && amtOverride !== '';
 
         if (status === 'paid') {
-          const amtOverride = rs[row.key + '_amount'];
-          const actualPaid = (amtOverride !== undefined && amtOverride !== '') ? Number(amtOverride) : row.paymentDue;
-          recProfit += Math.max(0, actualPaid - row.principalPortion);
+          principalReturned += row.principalPortion;
+          const amountPaid = hasOverride ? Number(amtOverride) : row.paymentDue;
+          allInterestReceived += Math.max(0, amountPaid - row.principalPortion);
         } else if (status === 'overdue') {
-          const amtOverride = rs[row.key + '_amount'];
-          const fee = (amtOverride !== undefined && amtOverride !== '') ? Number(amtOverride) : Math.ceil(row.principalPortion * 0.10) + row.interest;
-          recProfit += fee;
+          // Overdue means they paid the interest/fee, but NOT the principal.
+          const overdueFee = hasOverride ? Number(amtOverride) : Math.ceil(row.principalPortion * 0.10) + row.interest;
+          allInterestReceived += overdueFee;
+          allPrincipalLeft += row.principalPortion;
+          allInterestLeft += row.interest;
+        } else {
+          // Pending — still to collect principal + interest
+          allPrincipalLeft += row.principalPortion;
+          allInterestLeft += row.interest;
         }
       });
-
-      if (allPaid && allRows.length > 0) fullyPaidCount++;
-      
-      totalProfit += recProfit;
-      totalReleased += Math.round(Number(inputs.amount));
     });
 
-    $('kpiClients').textContent = String(savedRecords.length);
-    $('kpiFullyPaid').textContent = String(fullyPaidCount);
-    $('kpiMargin').textContent = totalReleased > 0 ? ((totalProfit / totalReleased) * 100).toFixed(1) + '%' : '0%';
+    const totalPrincipalRevolving = allPrincipalReleased - principalReturned;
 
-    let dueThisMonth = 0, overdueUrgent = 0;
-    entries.forEach(e => {
-      const d = e.dueDate;
-      if (d.getFullYear() === curYear && d.getMonth() === curMonth && e.status !== 'paid') dueThisMonth += e.amount;
-      if (e.status === 'overdue') overdueUrgent++;
-    });
-    $('kpiDueMonth').textContent = money(dueThisMonth);
+    // Update HTML
+    $('kpiAllPrincipalReleased').textContent = money(allPrincipalReleased);
+    $('kpiAllInterestReceived').textContent = money(allInterestReceived);
+    $('kpiAllPrincipalLeft').textContent = money(allPrincipalLeft);
+    $('kpiAllInterestLeft').textContent = money(allInterestLeft);
+    $('kpiTotalPrincipalRevolving').textContent = money(totalPrincipalRevolving);
 
     renderMonthlySummary();
     renderCalendar(entries);
