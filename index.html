@@ -597,6 +597,99 @@
   const lastDayOfMonth = (y, m) => new Date(y, m+1, 0).getDate();
   const sameDay = (a,b) => a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
 
+  // ROUNDS UP TO NEAREST CUTOFF (Used only for 15-day terms and Public Calculator)
+  function roundUpCutoff(target) {
+    let y = target.getFullYear(), m = target.getMonth();
+    let curDay = target.getDate();
+    for (let i = 0; i < 24; i++) {
+      const lastDay = lastDayOfMonth(y, m);
+      const validDays = [];
+      for (const d of [5,10,15,20,25,30]) {
+        if (d === 30 && lastDay < 30) validDays.push(lastDay);
+        else if (d <= lastDay) validDays.push(d);
+      }
+      const uniq = [...new Set(validDays)].sort((a,b) => a-b);
+      for (const day of uniq) {
+        if (day >= curDay) return new Date(y, m, day, 12, 0, 0);
+      }
+      m++; if (m > 11) { m = 0; y++; }
+      curDay = 1;
+    }
+    return target;
+  }
+
+  // MASTER DATE FUNCTION
+  function getDueDate(originDate, paymentNumber, is15, frequency) {
+    let targetYear = originDate.getFullYear();
+    let targetMonth = originDate.getMonth();
+    
+    if (is15) {
+      const tempDate = addDays(originDate, 15);
+      return roundUpCutoff(tempDate);
+    }
+
+    if (frequency === 'biMonthly') {
+      const startDay = originDate.getDate();
+      
+      let bracketOffset = 0; 
+      
+      if (startDay <= 5) { bracketOffset = 2; } 
+      else if (startDay <= 10) { bracketOffset = 3; } 
+      else if (startDay <= 15) { bracketOffset = 4; } 
+      else if (startDay <= 20) { bracketOffset = 1; } 
+      else if (startDay <= 25) { bracketOffset = 2; } 
+      else { bracketOffset = 3; } 
+
+      let step = bracketOffset + (paymentNumber - 1);
+      
+      let firstCutoff = 0;
+      if (startDay <= 5) firstCutoff = 20;
+      else if (startDay <= 10) firstCutoff = 25;
+      else if (startDay <= 15) firstCutoff = 30; 
+      else if (startDay <= 20) firstCutoff = 5;
+      else if (startDay <= 25) firstCutoff = 10;
+      else firstCutoff = 15;
+
+      let isOddStep = (paymentNumber - 1) % 2 !== 0; 
+      let monthAdd = Math.floor((paymentNumber - 1) / 2);
+      
+      let targetDay = 0;
+      if (firstCutoff === 5) { targetDay = isOddStep ? 20 : 5; }
+      else if (firstCutoff === 10) { targetDay = isOddStep ? 25 : 10; }
+      else if (firstCutoff === 15) { targetDay = isOddStep ? 30 : 15; }
+      else if (firstCutoff === 20) { targetDay = isOddStep ? 5 : 20; }
+      else if (firstCutoff === 25) { targetDay = isOddStep ? 10 : 25; }
+      else if (firstCutoff === 30) { targetDay = isOddStep ? 15 : 30; }
+
+      if (startDay > 25 && firstCutoff === 15) { monthAdd += 1; }
+      if (startDay > 20 && startDay <= 25 && firstCutoff === 10) { monthAdd += 1; }
+      if (startDay > 15 && startDay <= 20 && firstCutoff === 5) { monthAdd += 1; }
+
+      targetMonth += monthAdd;
+      targetYear += Math.floor(targetMonth / 12);
+      targetMonth = targetMonth % 12;
+
+      let lastDay = lastDayOfMonth(targetYear, targetMonth);
+      if (targetDay === 30 && lastDay < 30) {
+        targetDay = lastDay;
+      } else if (targetDay > lastDay) {
+        targetDay = lastDay;
+      }
+
+      return new Date(targetYear, targetMonth, targetDay, 12, 0, 0);
+    } else {
+      targetMonth += paymentNumber; 
+      targetYear += Math.floor(targetMonth / 12);
+      targetMonth = targetMonth % 12;
+      
+      let targetDay = originDate.getDate();
+      const lastDay = lastDayOfMonth(targetYear, targetMonth);
+      if (targetDay > lastDay) targetDay = lastDay;
+      
+      return new Date(targetYear, targetMonth, targetDay, 12, 0, 0);
+    }
+  }
+
   function escapeHtml(str) {
     return String(str).replace(/[&<>"]/g, function(m) {
       if (m === '&') return '&amp;'; if (m === '<') return '&lt;'; if (m === '>') return '&gt;'; if (m === '"') return '&quot;'; return m;
@@ -765,28 +858,7 @@
     }
   }
 
-  // ROUNDS UP TO NEAREST CUTOFF (Used only for 15-day terms and Public Calculator)
-  function roundUpCutoff(target) {
-    let y = target.getFullYear(), m = target.getMonth();
-    let curDay = target.getDate();
-    for (let i = 0; i < 24; i++) {
-      const lastDay = lastDayOfMonth(y, m);
-      const validDays = [];
-      for (const d of [5,10,15,20,25,30]) {
-        if (d === 30 && lastDay < 30) validDays.push(lastDay);
-        else if (d <= lastDay) validDays.push(d);
-      }
-      const uniq = [...new Set(validDays)].sort((a,b) => a-b);
-      for (const day of uniq) {
-        if (day >= curDay) return new Date(y, m, day, 12, 0, 0);
-      }
-      m++; if (m > 11) { m = 0; y++; }
-      curDay = 1;
-    }
-    return target;
-  }
-
-  // MASTER DATE FUNCTION
+  // UPDATED: getBaseRows using the MASTER getDueDate function
   function getBaseRows(inputs) {
     let principal = Math.round(Number(inputs.amount));
     if (!Number.isFinite(principal) || principal < 1) principal = 1;
@@ -810,84 +882,13 @@
     const principalEachBase = Math.ceil(principal / count);
     const release = inputs.refdate ? parseDate(inputs.refdate) : new Date();
 
-    // 1. Find the FIRST valid cutoff strictly AFTER the release date
-    let firstDue = null;
-    let searchDate = new Date(release);
-    
-    while (true) {
-      searchDate = addDays(searchDate, 1); // Move forward 1 day
-      
-      const y = searchDate.getFullYear();
-      const m = searchDate.getMonth();
-      const d = searchDate.getDate();
-      const maxD = lastDayOfMonth(y, m);
-
-      if (frequency === 'biMonthly') {
-        // Valid cutoffs: 5, 10, 15, 20, 25, 30 (or last day)
-        if (d === 5 || d === 10 || d === 15 || d === 20 || d === 25 || d === 30 || (d === maxD && maxD < 30)) {
-          firstDue = new Date(y, m, d, 12, 0, 0);
-          break;
-        }
-      } else {
-        // Monthly: anchor to the same date next month
-        if (d === release.getDate() || (d === maxD && release.getDate() > maxD)) {
-          firstDue = new Date(y, m, d, 12, 0, 0);
-          break;
-        }
-      }
-    }
-
-    // 2. Establish the anchor rule based on the first due date
-    let anchor1 = firstDue.getDate();
-    let anchor2 = 0;
-
-    if (frequency === 'biMonthly') {
-      if (anchor1 === 5) anchor2 = 20;
-      else if (anchor1 === 10) anchor2 = 25;
-      else if (anchor1 === 15) anchor2 = 30;
-      else if (anchor1 === 20) anchor2 = 5;
-      else if (anchor1 === 25) anchor2 = 10;
-      else if (anchor1 === 30 || anchor1 === 28 || anchor1 === 29 || anchor1 === 31) anchor2 = 15;
-    }
-
     const baseRows = [];
     let principalRemaining = principal;
 
     for (let i = 1; i <= count; i++) {
-      let targetY = firstDue.getFullYear();
-      let targetM = firstDue.getMonth();
-      let targetD = firstDue.getDate();
-
-      if (frequency === 'biMonthly' && i > 1) {
-        let offset = i - 1;
-        let monthAdd = Math.floor(offset / 2);
-        let isSecond = offset % 2 !== 0;
-
-        targetM += monthAdd;
-        targetY += Math.floor(targetM / 12);
-        targetM = targetM % 12;
-
-        let baseDay = isSecond ? anchor2 : anchor1;
-        
-        const maxD = lastDayOfMonth(targetY, targetM);
-        if (baseDay === 30 && maxD < 30) {
-          targetD = maxD;
-        } else if (baseDay > maxD) {
-          targetD = maxD;
-        } else {
-          targetD = baseDay;
-        }
-      } else if (frequency === 'monthly' && i > 1) {
-        targetM += (i - 1);
-        targetY += Math.floor(targetM / 12);
-        targetM = targetM % 12;
-        
-        const maxD = lastDayOfMonth(targetY, targetM);
-        let intendedDay = release.getDate();
-        targetD = intendedDay > maxD ? maxD : intendedDay;
-      }
-
-      const due = new Date(targetY, targetM, targetD, 12, 0, 0);
+      // MASTER DATE LOGIC APPLIED HERE
+      const due = getDueDate(release, i, is15, frequency);
+      
       const principalPortion = (i === count) ? principalRemaining : Math.min(principalRemaining, principalEachBase);
       principalRemaining -= principalPortion;
       
@@ -902,11 +903,12 @@
     }
 
     const lastDueDate = baseRows.length > 0 ? baseRows[baseRows.length - 1].dueDate : release;
+
     return { baseRows, principal, count, intervalDays, lastDueDate, interestEach, principalEachBase, release };
   }
 
   function getAllRows(inputs, rState) {
-    const { baseRows, principalEachBase, intervalDays, lastDueDate, interestEach, release } = getBaseRows(inputs);
+    const { baseRows, principalEachBase, lastDueDate, interestEach, release } = getBaseRows(inputs);
     const is15 = inputs.term === '15days';
     const frequency = inputs.frequency || 'biMonthly';
     const count = baseRows.length; 
@@ -930,10 +932,8 @@
         
         extCount++;
         const extPaymentNumber = count + extCount;
+        const extDue = getDueDate(release, extPaymentNumber, is15, frequency);
         
-        const tempRows = getBaseRows({...inputs, term: frequency === 'biMonthly' ? Math.ceil(extPaymentNumber/2) : extPaymentNumber});
-        const extDue = tempRows.baseRows[tempRows.baseRows.length - 1].dueDate;
-
         allRows.push({
           key: 'ext_row' + extCount,
           index: allRows.length + 1, 
@@ -949,7 +949,7 @@
       }
       if (!spawnedThisPass) break;
     }
-    return { allRows, baseRows, principalEachBase, intervalDays, interestEach };
+    return { allRows, baseRows, principalEachBase, intervalDays: (inputs.frequency === 'monthly' ? 30 : 15), interestEach };
   }
 
   function collectAllDueEntries() {
@@ -1261,13 +1261,11 @@
           const amountPaid = hasOverride ? Number(amtOverride) : row.paymentDue;
           allInterestReceived += Math.max(0, amountPaid - row.principalPortion);
         } else if (status === 'overdue') {
-          // Overdue means they paid the interest/fee, but NOT the principal.
           const overdueFee = hasOverride ? Number(amtOverride) : Math.ceil(row.principalPortion * 0.10) + row.interest;
           allInterestReceived += overdueFee;
           allPrincipalLeft += row.principalPortion;
           allInterestLeft += row.interest;
         } else {
-          // Pending — still to collect principal + interest
           allPrincipalLeft += row.principalPortion;
           allInterestLeft += row.interest;
         }
@@ -1276,7 +1274,6 @@
 
     const totalPrincipalRevolving = allPrincipalReleased - principalReturned;
 
-    // Update HTML
     $('kpiAllPrincipalReleased').textContent = money(allPrincipalReleased);
     $('kpiAllInterestReceived').textContent = money(allInterestReceived);
     $('kpiAllPrincipalLeft').textContent = money(allPrincipalLeft);
@@ -1513,4 +1510,44 @@
       if (!currentRecordId) { alert('No record is currently loaded.'); return; }
       const rec = savedRecords.find(r => r.id === currentRecordId);
       const name = rec ? (rec.name || 'Unnamed client') : 'this record';
-      if (!
+      if (!confirm(`Delete “${name}”? This cannot be undone.`)) return;
+      deleteRecordFromSupabase(currentRecordId);
+    });
+    $('newRecordBtn').addEventListener('click', newRecord);
+
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+    });
+
+    $('prevMonth').addEventListener('click', () => {
+      calMonth--;
+      if (calMonth < 0) { calMonth = 11; calYear--; }
+      renderSummaryTab();
+    });
+    $('nextMonth').addEventListener('click', () => {
+      calMonth++;
+      if (calMonth > 11) { calMonth = 0; calYear++; }
+      renderSummaryTab();
+    });
+    $('todayBtn').addEventListener('click', () => {
+      const now = new Date(); calYear = now.getFullYear(); calMonth = now.getMonth(); renderSummaryTab();
+    });
+  }
+
+  window.addEventListener('DOMContentLoaded', () => {
+    const today = new Date();
+    const iso = localIso(today);
+    
+    $('pub_refdate').value = iso;
+    renderPublic();
+
+    $('refdate').value = iso;
+    const now = new Date(); calYear = now.getFullYear(); calMonth = now.getMonth();
+    renderAdmin();
+
+    bindEvents();
+    checkAuth(); 
+  });
+</script>
+</body>
+</html>
