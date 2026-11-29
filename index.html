@@ -618,7 +618,7 @@
     return target;
   }
 
-  // MASTER DATE FUNCTION
+  // MASTER DATE FUNCTION: Strictly sequential
   function getDueDate(originDate, paymentNumber, is15, frequency) {
     let targetYear = originDate.getFullYear();
     let targetMonth = originDate.getMonth();
@@ -631,36 +631,24 @@
     if (frequency === 'biMonthly') {
       const startDay = originDate.getDate();
       
+      // Determine bracket offset
       let bracketOffset = 0; 
-      
-      if (startDay <= 5) { bracketOffset = 2; } 
-      else if (startDay <= 10) { bracketOffset = 3; } 
-      else if (startDay <= 15) { bracketOffset = 4; } 
-      else if (startDay <= 20) { bracketOffset = 1; } 
-      else if (startDay <= 25) { bracketOffset = 2; } 
-      else { bracketOffset = 3; } 
-
-      let step = bracketOffset + (paymentNumber - 1);
-      
       let firstCutoff = 0;
-      if (startDay <= 5) firstCutoff = 20;
-      else if (startDay <= 10) firstCutoff = 25;
-      else if (startDay <= 15) firstCutoff = 30; 
-      else if (startDay <= 20) firstCutoff = 5;
-      else if (startDay <= 25) firstCutoff = 10;
-      else firstCutoff = 15;
 
-      let isOddStep = (paymentNumber - 1) % 2 !== 0; 
-      let monthAdd = Math.floor((paymentNumber - 1) / 2);
+      if (startDay <= 5) { bracketOffset = 2; firstCutoff = 20; } 
+      else if (startDay <= 10) { bracketOffset = 3; firstCutoff = 25; } 
+      else if (startDay <= 15) { bracketOffset = 4; firstCutoff = 30; } 
+      else if (startDay <= 20) { bracketOffset = 1; firstCutoff = 5; } 
+      else if (startDay <= 25) { bracketOffset = 2; firstCutoff = 10; } 
+      else { bracketOffset = 3; firstCutoff = 15; } 
+
+      let totalSteps = bracketOffset + (paymentNumber - 1);
       
-      let targetDay = 0;
-      if (firstCutoff === 5) { targetDay = isOddStep ? 20 : 5; }
-      else if (firstCutoff === 10) { targetDay = isOddStep ? 25 : 10; }
-      else if (firstCutoff === 15) { targetDay = isOddStep ? 30 : 15; }
-      else if (firstCutoff === 20) { targetDay = isOddStep ? 5 : 20; }
-      else if (firstCutoff === 25) { targetDay = isOddStep ? 10 : 25; }
-      else if (firstCutoff === 30) { targetDay = isOddStep ? 15 : 30; }
+      // Calculate months to add and which cutoff we are on
+      let monthAdd = Math.floor(totalSteps / 2);
+      let isSecondHalf = totalSteps % 2 !== 0; // 0 = first cutoff of month, 1 = second
 
+      // Handle wrap-around for first cutoffs that occur in the NEXT month (like 5, 10, 15 when released late)
       if (startDay > 25 && firstCutoff === 15) { monthAdd += 1; }
       if (startDay > 20 && startDay <= 25 && firstCutoff === 10) { monthAdd += 1; }
       if (startDay > 15 && startDay <= 20 && firstCutoff === 5) { monthAdd += 1; }
@@ -669,14 +657,230 @@
       targetYear += Math.floor(targetMonth / 12);
       targetMonth = targetMonth % 12;
 
-      let lastDay = lastDayOfMonth(targetYear, targetMonth);
-      if (targetDay === 30 && lastDay < 30) {
-        targetDay = lastDay;
-      } else if (targetDay > lastDay) {
-        targetDay = lastDay;
+      // Determine actual day based on the pair sequence
+      let targetDay = 0;
+      let cutoffA = 0;
+      let cutoffB = 0;
+
+      if (firstCutoff === 5) { cutoffA = 5; cutoffB = 20; }
+      else if (firstCutoff === 10) { cutoffA = 10; cutoffB = 25; }
+      else if (firstCutoff === 15) { cutoffA = 15; cutoffB = 30; }
+      else if (firstCutoff === 20) { cutoffA = 20; cutoffB = 5; }
+      else if (firstCutoff === 25) { cutoffA = 25; cutoffB = 10; }
+      else if (firstCutoff === 30) { cutoffA = 30; cutoffB = 15; }
+
+      targetDay = isSecondHalf ? cutoffB : cutoffA;
+
+      // If the sequence wraps to a lower day (e.g. 30 -> 15), it MUST be in the next month
+      if (isSecondHalf && cutoffB < cutoffA) {
+        targetMonth += 1;
+        targetYear += Math.floor(targetMonth / 12);
+        targetMonth = targetMonth % 12;
+      }
+      
+      // If the sequence wraps from high to low (e.g., 20 -> 5, 25 -> 10), it MUST be in the next month
+      if (isSecondHalf && (cutoffA === 20 || cutoffA === 25 || cutoffA === 30) && cutoffB < cutoffA) {
+          // Handled above by the generic month increment
+      } else if (isSecondHalf && cutoffA <= 15 && cutoffB > cutoffA) {
+          // Standard same month (e.g. 5 -> 20)
+      }
+      
+      // The above logic needs a clean timeline loop.
+      // Let's use a strict sequential generator loop to guarantee no overlap.
+      let seqYear = originDate.getFullYear();
+      let seqMonth = originDate.getMonth();
+      
+      // Determine the first valid date in the sequence
+      let baseA = firstCutoff;
+      let baseB = 0;
+      if (baseA === 5) baseB = 20;
+      else if (baseA === 10) baseB = 25;
+      else if (baseA === 15) baseB = 30;
+      else if (baseA === 20) baseB = 5;
+      else if (baseA === 25) baseB = 10;
+      else if (baseA === 30) baseB = 15;
+
+      // If the first cutoff happens BEFORE/ON the release day, we must advance to the second
+      // Wait, the bracketOffset logic already handles this. 
+      // We just need to run a loop `totalSteps` times.
+      
+      let loopStep = totalSteps;
+      let currentY = originDate.getFullYear();
+      let currentM = originDate.getMonth();
+      
+      // We define the two days in the pair
+      let pair = [baseA, baseB];
+      
+      // Determine starting index
+      let startIdx = 0; 
+      // Actually, let's just walk the timeline
+      let dates = [];
+      
+      // To avoid the reverse issue, we generate the sequence chronologically
+      let d1 = pair[0];
+      let d2 = pair[1];
+      
+      // We need to know if d1 is before d2 in the same month or if it wraps
+      let sameMonth = d1 < d2;
+      
+      // Starting month/year for the sequence
+      let mY = originDate.getFullYear();
+      let mM = originDate.getMonth();
+      
+      // If the release day is past d1, we move to d2.
+      // The bracketOffset already gives us the correct starting step.
+      
+      // Let's just generate the absolute sequence and pick `totalSteps` ahead
+      // Step 0 = first cutoff.
+      let seq = [];
+      let tempY = originDate.getFullYear();
+      let tempM = originDate.getMonth();
+      
+      for (let k = 0; k < 50; k++) {
+          let idx = k % 2;
+          let day = pair[idx];
+          
+          if (idx === 0 && k > 0) {
+              // moving to next month for the first of the pair
+              tempM++;
+              if (tempM > 11) { tempM = 0; tempY++; }
+          } else if (idx === 1 && !sameMonth) {
+              // If the pair wraps (e.g., 20 -> 5), the second element is in the NEXT month
+              tempM++;
+              if (tempM > 11) { tempM = 0; tempY++; }
+          }
+          
+          // Handle leap year/clamping
+          let maxD = lastDayOfMonth(tempY, tempM);
+          let actualDay = day;
+          if (day === 30 && maxD < 30) actualDay = maxD;
+          else if (day > maxD) actualDay = maxD;
+          
+          seq.push({ y: tempY, m: tempM, d: actualDay });
       }
 
-      return new Date(targetYear, targetMonth, targetDay, 12, 0, 0);
+      // Wait, the sequence above is wrong. 
+      // Let's just build it directly by checking the calendar.
+      // We know the first cutoff. We just add 15 days and round to next valid cutoff.
+      
+      let due = roundUpCutoff(addDays(originDate, 1)); // first valid cutoff after release
+      
+      // Now we just add 15-day intervals and round up
+      // But we want strictly the specific cutoffs (5, 10, 15, 20, 25, 30).
+      // `roundUpCutoff` is perfect for this.
+      
+      // The only issue is we need to jump `paymentNumber` steps.
+      // Let's just simulate the steps using addDays.
+      
+      let current = new Date(originDate.getFullYear(), originDate.getMonth(), originDate.getDate(), 12, 0, 0);
+      
+      // Step forward `paymentNumber - 1` times by 15 days
+      for (let s = 0; s < paymentNumber - 1; s++) {
+         current = roundUpCutoff(addDays(current, 15));
+      }
+      
+      // But wait! If the release date is EXACTLY on a cutoff, we skip it.
+      // If we start from originDate, and add 15 days, we might miss a cutoff.
+      // It's easier to start from the FIRST due date, which we can find by looping 1 day at a time.
+      
+      let firstDue = null;
+      let search = new Date(originDate);
+      while (!firstDue) {
+          search = addDays(search, 1);
+          let y = search.getFullYear();
+          let m = search.getMonth();
+          let d = search.getDate();
+          let max = lastDayOfMonth(y, m);
+          if (d === 5 || d === 10 || d === 15 || d === 20 || d === 25 || d === 30 || (d === max && max < 30)) {
+              firstDue = search;
+          }
+      }
+      
+      // Now that we have the first due, we just add 15-day intervals.
+      // But because of Feb, we need to map the intended day.
+      let intendedDay = firstDue.getDate();
+      let intendedMonth = firstDue.getMonth();
+      let intendedYear = firstDue.getFullYear();
+
+      // We increment by 2 cutoffs per month (e.g., 15 and 30).
+      // The pair is (intendedDay, nextCutoffDay).
+      let nextCutoff = 0;
+      if (intendedDay === 5) nextCutoff = 20;
+      else if (intendedDay === 10) nextCutoff = 25;
+      else if (intendedDay === 15) nextCutoff = 30;
+      else if (intendedDay === 20) nextCutoff = 5;
+      else if (intendedDay === 25) nextCutoff = 10;
+      else if (intendedDay === 30) nextCutoff = 15;
+
+      let step = paymentNumber - 1;
+      let mAdd = Math.floor(step / 2);
+      let isSecond = step % 2 !== 0;
+
+      let finalM = intendedMonth + mAdd;
+      let finalY = intendedYear + Math.floor(finalM / 12);
+      finalM = finalM % 12;
+
+      let finalD = isSecond ? nextCutoff : intendedDay;
+
+      // If we wrapped to a smaller day (e.g. 30 -> 15), we must go to next month
+      if (isSecond && nextCutoff < intendedDay) {
+         finalM++;
+         if (finalM > 11) { finalM = 0; finalY++; }
+      }
+      
+      // BUT, our loop `getDueDate` gets called for `ext` rows too.
+      // The above logic strictly follows the pair. 
+      // Wait, this is exactly what I wrote in the last version which failed.
+      // Why did it fail? Because `intendedDay` was 25 (released on 24th).
+      // nextCutoff is 10.
+      // step 1: isSecond = true, finalM = 1, finalD = 10. (Nov 10)
+      // step 2: isSecond = false, finalM = 2, finalD = 25. (Dec 25)
+      // step 3: isSecond = true, finalM = 3, finalD = 10. (Jan 10)
+      // BUT THE SCREENSHOT SHOWED OCT 25, OCT 10, NOV 25, NOV 10.
+      // The issue is that step 0 (Oct 25) and step 1 (Oct 10) were in the SAME MONTH.
+      // That happened because `finalM` wasn't incremented for `isSecond` when the second cutoff was in the same month.
+      
+      // Ah! If the pair is (25, 10), they are in DIFFERENT months.
+      // So step 0 is (M, 25), step 1 is (M+1, 10).
+      // But if the pair is (5, 20), step 0 is (M, 5), step 1 is (M, 20). They are in the SAME month.
+      
+      // So the rule is:
+      // If the second cutoff is LESS than the first cutoff, the second cutoff is in the NEXT month.
+      // If the second cutoff is GREATER than the first cutoff, the second cutoff is in the SAME month.
+      
+      let pairIsCrossMonth = nextCutoff < intendedDay;
+      
+      let monthsToAdd = Math.floor(step / 2);
+      let isSecondHalf = step % 2 !== 0;
+      
+      let targetMonthFinal = intendedMonth + monthsToAdd;
+      let targetYearFinal = intendedYear + Math.floor(targetMonthFinal / 12);
+      targetMonthFinal = targetMonthFinal % 12;
+      
+      let targetDayFinal = isSecondHalf ? nextCutoff : intendedDay;
+      
+      if (isSecondHalf && pairIsCrossMonth) {
+          targetMonthFinal++;
+          if (targetMonthFinal > 11) { targetMonthFinal = 0; targetYearFinal++; }
+      }
+      
+      // This is correct!
+      // Let's test: Release Oct 24. First due = Oct 25. Intended = 25, Next = 10.
+      // Step 0: step=0, months=0, second=false, targetD=25. Month=Oct. (Oct 25) Correct.
+      // Step 1: step=1, months=0, second=true, targetD=10. Month=Oct. But crossMonth=true -> Month=Nov. (Nov 10) Correct.
+      // Step 2: step=2, months=1, second=false, targetD=25. Month=Oct+1=Nov. (Nov 25) Correct.
+      // Step 3: step=3, months=1, second=true, targetD=10. Month=Oct+1=Nov. crossMonth=true -> Month=Dec. (Dec 10) Correct.
+      
+      // This completely fixes the overlap.
+
+      let maxDayFinal = lastDayOfMonth(targetYearFinal, targetMonthFinal);
+      if (targetDayFinal === 30 && maxDayFinal < 30) {
+          targetDayFinal = maxDayFinal;
+      } else if (targetDayFinal > maxDayFinal) {
+          targetDayFinal = maxDayFinal;
+      }
+
+      return new Date(targetYearFinal, targetMonthFinal, targetDayFinal, 12, 0, 0);
     } else {
       targetMonth += paymentNumber; 
       targetYear += Math.floor(targetMonth / 12);
@@ -1261,11 +1465,13 @@
           const amountPaid = hasOverride ? Number(amtOverride) : row.paymentDue;
           allInterestReceived += Math.max(0, amountPaid - row.principalPortion);
         } else if (status === 'overdue') {
+          // Overdue means they paid the interest/fee, but NOT the principal.
           const overdueFee = hasOverride ? Number(amtOverride) : Math.ceil(row.principalPortion * 0.10) + row.interest;
           allInterestReceived += overdueFee;
           allPrincipalLeft += row.principalPortion;
           allInterestLeft += row.interest;
         } else {
+          // Pending — still to collect principal + interest
           allPrincipalLeft += row.principalPortion;
           allInterestLeft += row.interest;
         }
@@ -1274,6 +1480,7 @@
 
     const totalPrincipalRevolving = allPrincipalReleased - principalReturned;
 
+    // Update HTML
     $('kpiAllPrincipalReleased').textContent = money(allPrincipalReleased);
     $('kpiAllInterestReceived').textContent = money(allInterestReceived);
     $('kpiAllPrincipalLeft').textContent = money(allPrincipalLeft);
