@@ -618,7 +618,7 @@
     return target;
   }
 
-  // MASTER DATE FUNCTION: Strictly sequential based on brackets
+  // MASTER DATE FUNCTION
   function getDueDate(originDate, paymentNumber, is15, frequency) {
     let targetYear = originDate.getFullYear();
     let targetMonth = originDate.getMonth();
@@ -631,7 +631,6 @@
     if (frequency === 'biMonthly') {
       const startDay = originDate.getDate();
       
-      // Determine bracket offset and first cutoff
       let bracketOffset = 0; 
       let firstCutoff = 0;
 
@@ -647,7 +646,6 @@
       let monthAdd = Math.floor(totalSteps / 2);
       let isSecondHalf = totalSteps % 2 !== 0;
 
-      // Wrap around for first cutoffs in the next month
       if (startDay > 25 && firstCutoff === 15) { monthAdd += 1; }
       if (startDay > 20 && startDay <= 25 && firstCutoff === 10) { monthAdd += 1; }
       if (startDay > 15 && startDay <= 20 && firstCutoff === 5) { monthAdd += 1; }
