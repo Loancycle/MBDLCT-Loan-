@@ -51,8 +51,9 @@
 
     .grid-2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px 20px; }
     label { display: block; font-weight: 600; font-size: 13px; margin-bottom: 5px; color: #2a3348; letter-spacing: 0.01em; }
-    input, select { width: 100%; padding: 10px 12px; border: 1px solid #cbd2df; border-radius: 8px; font-family: inherit; font-size: 14px; background: white; color: var(--ink); transition: 0.15s; }
-    input:focus, select:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px rgba(30,79,145,0.08); }
+    input, select, textarea { width: 100%; padding: 10px 12px; border: 1px solid #cbd2df; border-radius: 8px; font-family: inherit; font-size: 14px; background: white; color: var(--ink); transition: 0.15s; }
+    input:focus, select:focus, textarea:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px rgba(30,79,145,0.08); }
+    textarea { resize: vertical; min-height: 80px; }
     .hint { font-size: 12px; color: var(--muted); margin-top: 6px; line-height: 1.4; }
 
     .summary-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; margin-bottom: 20px; }
@@ -68,6 +69,15 @@
     tfoot th { background: var(--soft); font-size: 12px; font-weight: 700; border-top: 1px solid var(--line); border-bottom: none; padding: 12px 8px; }
     .num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
     .col-separator { border-left: 2px solid #cbd2df; }
+
+    /* Accordion Styles */
+    .year-header { background: var(--soft); cursor: pointer; font-weight: 700; transition: background 0.2s; }
+    .year-header:hover { background: var(--accent-light); }
+    .year-header td { border-top: 1px solid var(--line); }
+    .year-header .toggle-icon { margin-right: 6px; font-size: 12px; transition: transform 0.2s; }
+    .year-header.collapsed .toggle-icon { transform: rotate(-90deg); }
+    .year-totals { font-weight: 600; }
+    .month-row.hidden { display: none; }
 
     .record-input { padding: 7px 8px; font-size: 13px; border-radius: 6px; border: 1px solid #d0d7e5; background: white; }
     .record-input.amount { text-align: right; }
@@ -88,6 +98,11 @@
     .policy-note p { margin-bottom: 8px; }
     .policy-note p:last-child { margin-bottom: 0; }
     .policy-note strong { color: var(--ink); }
+
+    .legal-notes { background: #fafafa; border: 1px solid var(--line); border-radius: 8px; padding: 14px 18px; font-size: 11px; color: #444; line-height: 1.6; margin-top: 16px; }
+    .legal-notes h4 { font-size: 12px; margin-bottom: 8px; color: var(--ink); }
+    .legal-notes ol { margin-left: 18px; }
+    .legal-notes li { margin-bottom: 6px; }
 
     .signatures { display: grid; grid-template-columns: 1fr 1fr; gap: 40px; margin-top: 36px; }
     .sig { border-top: 1px solid #333; padding-top: 8px; font-size: 12px; }
@@ -164,41 +179,77 @@
     }
 
     @media print {
-      @page { size: A4 portrait; margin: 12mm; }
-      body { background: white; padding: 0; font-size: 11px; color: black; }
-      .app { max-width: none; margin: 0; }
+      /* A4 Paper: 210 x 297 mm */
+      @page { size: 210mm 297mm; margin: 0; }
       
-      .no-print, .actions, .hint, .sub, .records-grid, .header-actions, .tabs, .modal-overlay, #publicApp, #clientsTab, #summaryTab { 
+      html, body { 
+        width: 210mm; 
+        height: 297mm; 
+        background: white; 
+        margin: 0; 
+        padding: 0;
+        overflow: hidden;
+        font-family: 'Inter', Arial, sans-serif;
+      }
+      
+      body { font-size: 10px; color: #000; line-height: 1.3; }
+      
+      /* Hide non-printable elements */
+      .no-print, .actions, .hint, .sub, .records-grid, .header-actions, .tabs, .modal-overlay, #publicApp, #clientsTab, #summaryTab, #summaryYearFilterContainer, .header, .panel h2 { 
         display: none !important; 
       }
       
-      .tab-pane { display: block !important; }
-      #calculatorTab { display: block !important; }
+      /* Center the 160x247mm box on the A4 paper */
+      #calculatorTab {
+        display: block !important;
+        width: 160mm !important;
+        height: 247mm !important;
+        margin: 25mm auto !important; 
+        padding: 0 !important;
+        box-sizing: border-box;
+      }
       
-      .panel { border: none; border-radius: 0; padding: 0; margin: 0; box-shadow: none; page-break-inside: avoid; }
-      .header { display: block !important; text-align: center; margin-bottom: 15px; }
-      .header h1 { font-size: 18px; justify-content: center; display: flex !important; }
+      .panel { 
+        border: none; 
+        border-radius: 0; 
+        padding: 0; 
+        margin: 0; 
+        box-shadow: none; 
+        page-break-inside: avoid; 
+      }
       
-      .no-print { display: none !important; }
-      .print-mirror { display: inline !important; }
       .print-only { display: block !important; }
+      .print-mirror { display: inline !important; }
       
-      .table-container { border: 1px solid #000; overflow: visible; }
-      table { font-size: 10px; width: 100%; border-collapse: collapse; }
-      th { background: #eee !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; border-bottom: 1px solid #000; padding: 5px 4px; color: black; }
-      td { padding: 5px 4px; border-bottom: 1px solid #ddd; }
-      tfoot th { border-top: 1px solid #000; background: #eee !important; }
+      /* Summary 3-column row */
+      .summary-grid { grid-template-columns: repeat(3, 1fr) !important; gap: 8px; margin-bottom: 12px; }
+      .metric { border: 0.5pt solid #000; background: white; padding: 6px; text-align: center; }
+      .metric .value { font-size: 14px; font-weight: bold; color: #000; }
+      .metric .label { font-size: 9px; color: #000; }
       
-      .summary-grid { gap: 10px; margin-bottom: 15px; }
-      .metric { border: 1px solid #ccc; background: white; padding: 10px; border-left: none; }
-      .metric .value { font-size: 14px; }
-      .metric .label { font-size: 10px; }
+      /* Table styling - HD and crisp */
+      .table-container { border: 0.5pt solid #000; overflow: visible; margin: 6px 0; }
+      table { font-size: 10px; width: 100%; border-collapse: collapse; table-layout: fixed; color: #000; }
+      th { background: white !important; border-bottom: 1pt solid #000; padding: 4px 2px; color: #000; font-size: 9px; font-weight: bold; }
+      td { padding: 4px 2px; border-bottom: 0.5pt solid #000; font-size: 10px; word-wrap: break-word; }
+      tfoot th { border-top: 1pt solid #000; background: white !important; padding: 4px 2px; font-size: 10px; }
       
-      .signatures { margin-top: 40px; page-break-inside: avoid; }
-      .sig { border-top: 1px solid #000; padding-top: 5px; }
+      .grid-2 { gap: 6px 12px; margin-bottom: 10px !important; }
+      .grid-2 > div { font-size: 10px; }
+      label { font-size: 9px; margin-bottom: 2px; color: #000; }
       
-      .policy-note { background: white; border-left: 2px solid #000; padding: 10px; margin-top: 20px; font-size: 10px; }
-      .col-separator { border-left: 1px solid #000; }
+      .signatures { margin-top: 20px; gap: 30px; page-break-inside: avoid; }
+      .sig { border-top: 1pt solid #000; padding-top: 6px; font-size: 10px; color: #000; }
+      
+      .policy-note { border-left: 2pt solid #000; padding: 6px 8px; margin-top: 10px; font-size: 9px; page-break-inside: avoid; color: #000; }
+      .legal-notes { border: 0.5pt solid #000; padding: 8px; font-size: 8.5px; margin-top: 10px; page-break-inside: auto; color: #000; }
+      .legal-notes h4 { font-size: 10px; margin-bottom: 4px; color: #000; }
+      .legal-notes ol { margin-left: 14px; }
+      .legal-notes li { margin-bottom: 3px; }
+      .col-separator { border-left: 0.5pt solid #000; }
+      .fineprint { font-size: 9px; margin-top: 6px; color: #000; }
+
+      #clientNotes { display: none !important; }
     }
   </style>
 </head>
@@ -285,6 +336,11 @@
           <label for="refdate">Money release date</label>
           <input id="refdate" type="date" required>
         </div>
+        <div>
+          <label for="firstPaymentDate">First Payment Date (manual override)</label>
+          <input id="firstPaymentDate" type="date">
+          <div class="hint">Leave blank to auto-calculate from release date.</div>
+        </div>
       </div>
     </section>
 
@@ -327,16 +383,19 @@
           <div class="hint">Default 10% per month. 15‑day terms use prorated interest (half).</div>
         </div>
       </div>
-      <p class="hint" style="margin-top:12px;">Payment dates are adjusted to the next valid cutoff: 5th, 10th, 15th, 20th, 25th, 30th, or last day of month.</p>
+    </section>
+
+    <section class="panel no-print">
+      <h2><i class="fas fa-sticky-note"></i> 3. Notes</h2>
+      <textarea id="clientNotes" placeholder="Enter notes about this client (e.g. payment history, reminders, agreements)..."></textarea>
     </section>
 
     <section class="panel" id="printArea">
-      <div class="print-only" style="text-align:center; font-weight:700; margin-bottom:12px; font-size:13px;">
-        <i class="fas fa-file-invoice"></i> CLIENT LOAN COPY
+      <div class="print-only" style="text-align:center; font-weight:700; margin-bottom:16px; font-size:12px; text-transform: uppercase;">
+        <i class="fas fa-file-contract"></i> LOAN AGREEMENT AND DISCLOSURE STATEMENT
       </div>
-      <h2><i class="fas fa-chart-pie"></i> 3. Computation Summary</h2>
-
-      <div class="grid-2" style="margin-bottom:18px;">
+      
+      <div class="grid-2" style="margin-bottom:16px;">
         <div><label>Client name</label><div id="outClient" style="font-weight:500;">—</div></div>
         <div><label>Bank / E-wallet Type</label><div id="outBankType">—</div></div>
         <div><label>Account Name</label><div id="outBankName">—</div></div>
@@ -351,7 +410,6 @@
         <div class="metric"><div class="label">Total repayment</div><div class="value" id="totalOut">₱0</div></div>
       </div>
 
-      <h2><i class="fas fa-table"></i> Payment Schedule &amp; Record</h2>
       <div class="table-container">
         <table>
           <thead>
@@ -386,6 +444,21 @@
         <p><strong>B.</strong> No Payment = Failure to pay the overdue fee means a delinquent account. You will not be eligible to apply for future loans, and this will be treated as a missed payment and will incur a higher fee.</p>
       </div>
 
+      <div class="legal-notes print-only">
+        <h4>Loan Agreement Terms &amp; Conditions (Lender-Favorable)</h4>
+        <ol>
+          <li><strong>Loan Agreement:</strong> By signing below, the borrower acknowledges receipt of the principal amount stated above and unconditionally agrees to repay the total repayment amount, including all interest and charges, according to the payment schedule provided. The borrower waives any right to contest the computation of interest and fees stated herein.</li>
+          <li><strong>Interest &amp; Fees:</strong> The borrower agrees to the interest rate and payment frequency indicated in this document. Interest shall continue to accrue on any unpaid amount until fully settled. Overdue payments shall incur a fee as stated in the policy note above, and such fee shall be compounded monthly until paid.</li>
+          <li><strong>Guarantor Liability:</strong> The guarantor jointly and severally guarantees the full repayment of the loan, including principal, interest, penalties, attorney's fees, and all costs of collection. The guarantor waives any right to require the lender to first proceed against the borrower.</li>
+          <li><strong>Default &amp; Acceleration:</strong> Failure to pay any installment when due, or breach of any term herein, shall constitute an event of default. Upon default, the entire remaining balance, including all accrued interest and penalties, shall become immediately due and payable at the lender's sole discretion, without need of notice or demand.</li>
+          <li><strong>Attorney's Fees &amp; Costs:</strong> In the event of default, the borrower and guarantor shall be jointly and severally liable for attorney's fees equivalent to twenty-five percent (25%) of the total outstanding balance, plus all costs of collection and litigation, including but not limited to filing fees, docket fees, and expenses of repossession or enforcement.</li>
+          <li><strong>Waiver:</strong> The borrower and guarantor expressly waive their right to present any defense arising from or related to the loan, including but not limited to the defense of usury, unconscionability, or any statute of limitations, to the fullest extent permitted by law.</li>
+          <li><strong>Data Privacy &amp; Sharing:</strong> The borrower and guarantor consent to the collection, use, and sharing of their personal information with third parties, including credit bureaus, collection agencies, and legal counsel, for the purpose of loan processing, collection, and enforcement. This consent shall survive the termination of the loan.</li>
+          <li><strong>Governing Law &amp; Venue:</strong> This agreement shall be governed by the laws of the Republic of the Philippines. The borrower and guarantor agree that any dispute shall be resolved exclusively in the courts of the lender's principal place of business, and they waive any objection to venue.</li>
+          <li><strong>Entire Agreement:</strong> This document constitutes the entire agreement between the parties and supersedes all prior negotiations, representations, and understandings. No modification shall be effective unless in writing and signed by both parties.</li>
+        </ol>
+      </div>
+
       <div class="signatures">
         <div>
           <div class="sig-name" id="sigClient">—</div>
@@ -396,7 +469,6 @@
           <div class="sig-label">Guarantor signature over printed name</div>
         </div>
       </div>
-      <p class="fineprint print-only" style="margin-top:20px;">This document is a loan computation and payment schedule. Confirm and document all agreed terms before disbursement.</p>
     </section>
 
     <div class="actions no-print">
@@ -409,31 +481,32 @@
 
   <div class="tab-pane" id="summaryTab">
     
-    <!-- Cleaned up Loan Portfolio Summary -->
     <section class="panel">
-      <h2><i class="fas fa-wallet"></i> Loan Portfolio Summary</h2>
-      <div class="summary-grid" style="margin-bottom:0;">
-        <div class="metric" style="border-left-color: var(--accent);">
-          <div class="label">1. All Principal Released</div>
-          <div class="value" id="kpiAllPrincipalReleased">₱0</div>
-        </div>
-        <div class="metric" style="border-left-color: var(--ok);">
-          <div class="label">2. All Interest Received</div>
-          <div class="value" id="kpiAllInterestReceived">₱0</div>
-        </div>
-        <div class="metric" style="border-left-color: #6e4a00;">
-          <div class="label">3. To Collect — Principal Left</div>
-          <div class="value" id="kpiAllPrincipalLeft">₱0</div>
-        </div>
-        <div class="metric" style="border-left-color: #8a6400;">
-          <div class="label">4. To Collect — Interest Left</div>
-          <div class="value" id="kpiAllInterestLeft">₱0</div>
-        </div>
-        <div class="metric" style="border-left-color: var(--danger);">
-          <div class="label">5. Total Principal Revolving</div>
-          <div class="value" id="kpiTotalPrincipalRevolving">₱0</div>
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; border-bottom: 1px solid var(--line); padding-bottom: 8px;">
+        <h2 style="margin: 0; border: none; padding: 0;"><i class="fas fa-wallet"></i> Loan Portfolio Summary</h2>
+        <div id="summaryYearFilterContainer" style="display: flex; align-items: center; gap: 8px;">
+          <label for="summaryYearFilter" style="margin: 0; font-size: 13px;">Filter by Year:</label>
+          <select id="summaryYearFilter" style="width: auto; padding: 6px 12px;">
+            <option value="all">All Years</option>
+          </select>
         </div>
       </div>
+      <div class="table-container">
+        <table>
+          <thead>
+            <tr>
+              <th>Year</th>
+              <th class="num">Principal Released</th>
+              <th class="num">Principal Collected</th>
+              <th class="num">Principal Remaining to Collect</th>
+              <th class="num">Total Interest Received</th>
+              <th class="num">Total Interest to Receive</th>
+            </tr>
+          </thead>
+          <tbody id="portfolioSummaryRows"></tbody>
+        </table>
+      </div>
+      <p class="hint" style="margin-top:10px;">Principal Collected is based on the money release date (not payment date). All payments for a loan are counted in the year the loan was released.</p>
     </section>
 
     <section class="panel">
@@ -446,10 +519,12 @@
               <th class="num">Money Released (Principal)</th>
               <th class="num">Total Money Received</th>
               <th class="num">Principal Returned</th>
-              <th class="num">Interest / Profit Earned</th>
+              <th class="num">Interest Received</th>
+              <th class="num">Interest Expected</th>
             </tr>
           </thead>
           <tbody id="monthlySummaryRows"></tbody>
+          <tfoot id="monthlySummaryFooter"></tfoot>
         </table>
       </div>
     </section>
@@ -597,7 +672,117 @@
   const lastDayOfMonth = (y, m) => new Date(y, m+1, 0).getDate();
   const sameDay = (a,b) => a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
 
-  // Rounds an initial target date up to the next valid cutoff.
+  function biMonthlyAnchorsFromRelease(releaseDate) {
+    const d = releaseDate.getDate();
+    if (d >= 1 && d <= 5) return { firstDay: 20, secondDay: 5 };
+    if (d >= 6 && d <= 10) return { firstDay: 25, secondDay: 10 };
+    if (d >= 11 && d <= 15) return { firstDay: 30, secondDay: 15 };
+    if (d >= 16 && d <= 20) return { firstDay: 5, secondDay: 20 };
+    if (d >= 21 && d <= 25) return { firstDay: 10, secondDay: 25 };
+    return { firstDay: 15, secondDay: 30 };
+  }
+
+  function safeDay(year, monthIndex, day) {
+    const last = lastDayOfMonth(year, monthIndex);
+    return Math.min(day, last);
+  }
+
+  function nextBiMonthlyDue(previousDate, anchors, prevWasFirst) {
+    const targetDay = prevWasFirst ? anchors.secondDay : anchors.firstDay;
+    let y = previousDate.getFullYear();
+    let m = previousDate.getMonth();
+    let candidate = new Date(y, m, safeDay(y, m, targetDay), 12, 0, 0);
+    if (candidate <= previousDate) {
+      const nm = new Date(y, m + 1, 1, 12, 0, 0);
+      candidate = new Date(nm.getFullYear(), nm.getMonth(), safeDay(nm.getFullYear(), nm.getMonth(), targetDay), 12, 0, 0);
+    }
+    return candidate;
+  }
+
+  function buildBiMonthlyDueDates(releaseDate, count) {
+    const anchors = biMonthlyAnchorsFromRelease(releaseDate);
+    const d = releaseDate.getDate();
+    const y = releaseDate.getFullYear();
+    const m = releaseDate.getMonth();
+    let first;
+    if (d >= 1 && d <= 15) {
+      first = new Date(y, m, safeDay(y, m, anchors.firstDay), 12, 0, 0);
+    } else {
+      const next = new Date(y, m + 1, 1, 12, 0, 0);
+      first = new Date(next.getFullYear(), next.getMonth(), safeDay(next.getFullYear(), next.getMonth(), anchors.firstDay), 12, 0, 0);
+    }
+    const dues = [first];
+    let current = first;
+    let prevWasFirst = true;
+    for (let i = 1; i < count; i++) {
+      const nxt = nextBiMonthlyDue(current, anchors, prevWasFirst);
+      dues.push(nxt);
+      current = nxt;
+      prevWasFirst = !prevWasFirst;
+    }
+    return dues;
+  }
+
+  function addMonthsClamped(date, months) {
+    const day = date.getDate();
+    const target = new Date(date.getFullYear(), date.getMonth() + months, 1, 12, 0, 0);
+    const last = lastDayOfMonth(target.getFullYear(), target.getMonth());
+    return new Date(target.getFullYear(), target.getMonth(), Math.min(day, last), 12, 0, 0);
+  }
+
+  function buildBiMonthlyFromOverride(overrideDate, count) {
+    const dues = [overrideDate];
+    const d = overrideDate.getDate();
+    for (let i = 1; i < count; i++) {
+      if (i === 1) {
+        let next = addDays(overrideDate, 15);
+        if (d === 31) next = addDays(overrideDate, 15);
+        const last = lastDayOfMonth(next.getFullYear(), next.getMonth());
+        if (next.getDate() > last) {
+          next = new Date(next.getFullYear(), next.getMonth(), last, 12, 0, 0);
+        }
+        dues.push(next);
+      } else if (i % 2 === 0) {
+        const targetMonthOffset = i / 2;
+        const targetDate = addMonthsClamped(overrideDate, targetMonthOffset);
+        dues.push(targetDate);
+      } else {
+        const targetMonthOffset = (i - 1) / 2;
+        const nextMonthBase = addDays(overrideDate, 15);
+        let targetDate = addMonthsClamped(nextMonthBase, targetMonthOffset);
+        
+        if (d === 31) {
+          const last = lastDayOfMonth(targetDate.getFullYear(), targetDate.getMonth());
+          targetDate = new Date(targetDate.getFullYear(), targetDate.getMonth(), Math.min(15, last), 12, 0, 0);
+        } else {
+           const baseNext = addDays(overrideDate, 15);
+           const last = lastDayOfMonth(targetDate.getFullYear(), targetDate.getMonth());
+           targetDate = new Date(targetDate.getFullYear(), targetDate.getMonth(), Math.min(baseNext.getDate(), last), 12, 0, 0);
+        }
+        dues.push(targetDate);
+      }
+    }
+    return dues;
+  }
+
+  function buildMonthlyDueDates(releaseDate, count) {
+    const anchorDay = releaseDate.getDate();
+    const dues = [];
+    for (let i = 1; i <= count; i++) {
+      const next = new Date(releaseDate.getFullYear(), releaseDate.getMonth() + i, 1, 12, 0, 0);
+      dues.push(new Date(next.getFullYear(), next.getMonth(), safeDay(next.getFullYear(), next.getMonth(), anchorDay), 12, 0, 0));
+    }
+    return dues;
+  }
+
+  function buildMonthlyFromOverride(overrideDate, count) {
+    const dues = [overrideDate];
+    for (let i = 1; i < count; i++) {
+      dues.push(addMonthsClamped(overrideDate, i));
+    }
+    return dues;
+  }
+
   function roundUpCutoff(target) {
     let y = target.getFullYear(), m = target.getMonth();
     let curDay = target.getDate();
@@ -619,47 +804,14 @@
     return target;
   }
 
-  // Returns the next payment date in an established schedule.
-  // Bi-monthly cycles alternate between the same two cutoff dates 15 days apart.
-  // The 15th/30th cycle uses the 15th and actual month-end (including February).
-  // Monthly schedules preserve the original day-of-month anchor.
-  function nextScheduleDate(previousDate, frequency, anchorDay = 30) {
-    const y = previousDate.getFullYear();
-    const m = previousDate.getMonth();
-
-    if (frequency === 'biMonthly') {
-      const day = previousDate.getDate();
-      const monthEnd = lastDayOfMonth(y, m);
-      if (day === 5) return new Date(y, m, 20, 12, 0, 0);
-      if (day === 10) return new Date(y, m, 25, 12, 0, 0);
-      if (day === 15) return new Date(y, m, Math.min(30, monthEnd), 12, 0, 0);
-      if (day === 20 || day === 25 || day === 30 || day === monthEnd) {
-        const nextMonth = new Date(y, m + 1, 1, 12, 0, 0);
-        const nextDay = day === 20 ? 5 : day === 25 ? 10 : 15;
-        return new Date(nextMonth.getFullYear(), nextMonth.getMonth(), nextDay, 12, 0, 0);
-      }
-      return roundUpCutoff(addDays(previousDate, 15));
+  function nextExtensionDate(previousDate, frequency, anchors, prevWasFirst) {
+    if (frequency === 'monthly' || frequency === '15days') {
+      return addMonthsClamped(previousDate, 1);
     }
-
-    const nextMonth = new Date(y, m + 1, 1, 12, 0, 0);
-    const day = Math.min(anchorDay, lastDayOfMonth(nextMonth.getFullYear(), nextMonth.getMonth()));
-    return new Date(nextMonth.getFullYear(), nextMonth.getMonth(), day, 12, 0, 0);
-  }
-
-  // The first bi-monthly payment must be the cutoff strictly after release + 15 days.
-  // If the target itself lands on a cutoff, move to the following cutoff.
-  function firstBiMonthlyDate(releaseDate) {
-    const target = addDays(releaseDate, 15);
-    const inclusive = roundUpCutoff(target);
-    if (!sameDay(inclusive, target)) return inclusive;
-    return roundUpCutoff(addDays(inclusive, 1));
-  }
-
-  function firstMonthlyDate(releaseDate) {
-    const anchorDay = releaseDate.getDate() >= 29 ? 30 : (releaseDate.getDate() === 1 ? 2 : releaseDate.getDate());
-    const nextMonth = new Date(releaseDate.getFullYear(), releaseDate.getMonth() + 1, 1, 12, 0, 0);
-    const dueDay = Math.min(anchorDay, lastDayOfMonth(nextMonth.getFullYear(), nextMonth.getMonth()));
-    return { dueDate: new Date(nextMonth.getFullYear(), nextMonth.getMonth(), dueDay, 12, 0, 0), anchorDay };
+    if (anchors) {
+      return nextBiMonthlyDue(previousDate, anchors, !!prevWasFirst);
+    }
+    return roundUpCutoff(addDays(previousDate, 15));
   }
 
   function escapeHtml(str) {
@@ -673,18 +825,8 @@
     const months = Number($('pub_term').value);
     const frequency = $('pub_frequency').value;
     const releaseDateStr = $('pub_refdate').value;
-    
     let ratePct = (frequency === 'biMonthly') ? 10 : 12;
-    
-    let count, intervalDays;
-    if (frequency === 'biMonthly') {
-      count = months * 2;
-      intervalDays = 15;
-    } else {
-      count = months;
-      intervalDays = 30;
-    }
-
+    let count = frequency === 'biMonthly' ? months * 2 : months;
     const monthlyInterest = principal * ratePct / 100;
     const interestEach = frequency === 'biMonthly' ? Math.ceil(monthlyInterest / 2) : Math.ceil(monthlyInterest);
     const principalEachBase = Math.ceil(principal / count);
@@ -695,41 +837,18 @@
     
     let principalRemaining = principal;
     let totalInterest = 0;
-    let lastDueDate = release;
-    let monthlyAnchorDay = null;
+    let dues = frequency === 'biMonthly' ? buildBiMonthlyDueDates(release, count) : buildMonthlyDueDates(release, count);
 
     for (let i = 1; i <= count; i++) {
-      let due;
-      if (i === 1) {
-        if (frequency === 'biMonthly') {
-          due = firstBiMonthlyDate(lastDueDate);
-        } else {
-          const firstMonthly = firstMonthlyDate(lastDueDate);
-          due = firstMonthly.dueDate;
-          monthlyAnchorDay = firstMonthly.anchorDay;
-        }
-      } else if (frequency === 'biMonthly') {
-        due = nextScheduleDate(lastDueDate, frequency);
-      } else {
-        due = nextScheduleDate(lastDueDate, frequency, monthlyAnchorDay || 30);
-      }
-      lastDueDate = due;
+      const due = dues[i - 1];
       const principalPortion = (i === count) ? principalRemaining : Math.min(principalRemaining, principalEachBase);
       principalRemaining -= principalPortion;
       const paymentDue = principalPortion + interestEach;
       totalInterest += interestEach;
-
       const tr = document.createElement('tr');
-      tr.innerHTML = `
-        <td>${i}</td>
-        <td>${fmtDate(due)}</td>
-        <td class="num">${money(principalPortion)}</td>
-        <td class="num">${money(interestEach)}</td>
-        <td class="num" style="font-weight:600;">${money(paymentDue)}</td>
-      `;
+      tr.innerHTML = `<td>${i}</td><td>${fmtDate(due)}</td><td class="num">${money(principalPortion)}</td><td class="num">${money(interestEach)}</td><td class="num" style="font-weight:600;">${money(paymentDue)}</td>`;
       tbody.appendChild(tr);
     }
-
     $('pub_principalTotal').textContent = money(principal);
     $('pub_interestTotal').textContent = money(totalInterest);
     $('pub_paymentTotal').textContent = money(principal + totalInterest);
@@ -739,15 +858,11 @@
     const { data: { session } } = await sb.auth.getSession();
     currentUser = session ? session.user : null;
     updateUIForAuth();
-    if (currentUser) {
-      await loadRecordsFromSupabase();
-    }
+    if (currentUser) await loadRecordsFromSupabase();
   }
 
   function updateUIForAuth() {
-    const publicApp = $('publicApp');
-    const adminApp = $('adminApp');
-
+    const publicApp = $('publicApp'), adminApp = $('adminApp');
     if (currentUser) {
       publicApp.style.display = 'none';
       adminApp.style.display = 'block';
@@ -765,12 +880,12 @@
   $('loginSubmitBtn').onclick = async () => {
     const email = $('authEmail').value;
     const password = $('authPassword').value;
+    $('authError').style.display = 'none';
     const { error } = await sb.auth.signInWithPassword({ email, password });
     if (error) {
       $('authError').textContent = error.message;
       $('authError').style.display = 'block';
     } else {
-      $('authError').style.display = 'none';
       checkAuth();
     }
   };
@@ -778,13 +893,13 @@
   $('signupSubmitBtn').onclick = async () => {
     const email = $('authEmail').value;
     const password = $('authPassword').value;
+    $('authError').style.display = 'none';
     const { error } = await sb.auth.signUp({ email, password });
     if (error) {
       $('authError').textContent = error.message;
       $('authError').style.display = 'block';
     } else {
       alert('Account created! You can now log in.');
-      $('authError').style.display = 'none';
     }
   };
 
@@ -792,41 +907,29 @@
     if (!currentUser) return;
     const { data, error } = await sb.from('loans').select('*').order('updated_at', { ascending: false });
     if (error) { console.error(error); return; }
-    
     savedRecords = data.map(row => ({
-      id: row.id,
-      name: row.client_name,
-      inputs: row.record_data.inputs,
-      recordState: row.record_data.recordState
+      id: row.id, name: row.client_name,
+      inputs: row.record_data.inputs, recordState: row.record_data.recordState,
+      notes: row.record_data.notes || ''
     }));
-    
-    renderRecordsGrid();
-    renderAdmin();
-    renderSummaryTab();
+    renderRecordsGrid(); renderAdmin(); populateYearFilter(); renderSummaryTab();
   }
 
   async function saveRecordToSupabase() {
     if (!currentUser) return alert('Please log in first.');
-    
     const inputs = getFormInputs();
     const name = inputs.client.trim() || 'Unnamed client';
-    const payload = { name, inputs, recordState: { ...recordState } };
-
+    const notes = $('clientNotes').value;
+    const payload = { name, inputs, recordState: { ...recordState }, notes };
     if (currentRecordId) {
-      const { error } = await sb.from('loans')
-        .update({ client_name: name, record_data: payload, updated_at: new Date() })
-        .eq('id', currentRecordId);
+      const { error } = await sb.from('loans').update({ client_name: name, record_data: payload, updated_at: new Date() }).eq('id', currentRecordId);
       if (error) alert(error.message);
     } else {
-      const { data, error } = await sb.from('loans')
-        .insert({ user_id: currentUser.id, client_name: name, record_data: payload })
-        .select();
+      const { data, error } = await sb.from('loans').insert({ user_id: currentUser.id, client_name: name, record_data: payload }).select();
       if (error) alert(error.message);
       else if (data) currentRecordId = data[0].id;
     }
-    
     await loadRecordsFromSupabase();
-    
     const btn = $('saveRecordBtn');
     const old = btn.innerHTML;
     btn.innerHTML = '<i class="fas fa-check"></i> Saved!';
@@ -859,49 +962,48 @@
     else if (frequency === 'biMonthly') { count = months * 2; intervalDays = 15; }
     else { count = months; intervalDays = 30; }
 
-    let interestEach;
-    if (is15) interestEach = Math.ceil(monthlyInterest / 2);
-    else if (frequency === 'biMonthly') interestEach = Math.ceil(monthlyInterest / 2);
-    else interestEach = Math.ceil(monthlyInterest);
-
+    let interestEach = is15 || frequency === 'biMonthly' ? Math.ceil(monthlyInterest / 2) : Math.ceil(monthlyInterest);
     const principalEachBase = Math.ceil(principal / count);
     const release = inputs.refdate ? parseDate(inputs.refdate) : new Date();
+    const manualFirstDate = inputs.firstPaymentDate ? parseDate(inputs.firstPaymentDate) : null;
+
+    let dues = [];
+    let anchors = null;
+
+    if (is15) {
+      dues = [manualFirstDate ? manualFirstDate : roundUpCutoff(addDays(release, 15))];
+    } else if (frequency === 'biMonthly') {
+      if (manualFirstDate) {
+        dues = buildBiMonthlyFromOverride(manualFirstDate, count);
+      } else {
+        dues = buildBiMonthlyDueDates(release, count);
+      }
+      anchors = biMonthlyAnchorsFromRelease(manualFirstDate || release);
+    } else {
+      if (manualFirstDate) {
+        dues = buildMonthlyFromOverride(manualFirstDate, count);
+      } else {
+        dues = buildMonthlyDueDates(release, count);
+      }
+    }
 
     const baseRows = [];
     let principalRemaining = principal;
-    let lastDueDate = release;
-    let monthlyAnchorDay = null;
-
-    for (let i = 1; i <= count; i++) {
-      let due;
-      if (i === 1) {
-        if (is15) {
-          due = roundUpCutoff(addDays(lastDueDate, intervalDays));
-        } else if (frequency === 'biMonthly') {
-          due = firstBiMonthlyDate(lastDueDate);
-        } else {
-          const firstMonthly = firstMonthlyDate(lastDueDate);
-          due = firstMonthly.dueDate;
-          monthlyAnchorDay = firstMonthly.anchorDay;
-        }
-      } else if (is15) {
-        due = roundUpCutoff(addDays(lastDueDate, 15));
-      } else {
-        due = nextScheduleDate(lastDueDate, frequency, monthlyAnchorDay || 30);
-      }
-      lastDueDate = due;
-      const principalPortion = (i === count) ? principalRemaining : Math.min(principalRemaining, principalEachBase);
+    for (let i = 0; i < count; i++) {
+      const due = dues[i];
+      const principalPortion = (i === count - 1) ? principalRemaining : Math.min(principalRemaining, principalEachBase);
       principalRemaining -= principalPortion;
-      baseRows.push({ key: 'row' + i, index: i, dueDate: due, principalPortion, interest: interestEach, paymentDue: principalPortion + interestEach });
+      baseRows.push({ key: 'row' + (i+1), index: i+1, dueDate: due, principalPortion, interest: interestEach, paymentDue: principalPortion + interestEach });
     }
-    return { baseRows, principal, count, intervalDays, lastDueDate, interestEach, principalEachBase, release, monthlyAnchorDay };
+
+    return { baseRows, principal, count, intervalDays, lastDueDate: dues[dues.length - 1], interestEach, principalEachBase, release, anchors };
   }
 
   function getAllRows(inputs, rState) {
-    const { baseRows, principalEachBase, intervalDays, lastDueDate, interestEach, monthlyAnchorDay } = getBaseRows(inputs);
+    const { baseRows, principalEachBase, interestEach, anchors } = getBaseRows(inputs);
     const frequency = inputs.term === '15days' ? '15days' : (inputs.frequency || 'biMonthly');
     const allRows = baseRows.map(r => ({ ...r, isExt: false, originKey: r.key }));
-    let currentLastDate = lastDueDate;
+    let currentLastDate = allRows[allRows.length - 1].dueDate;
     const spawned = new Set();
     let safety = 0;
 
@@ -914,21 +1016,20 @@
         if (status !== 'overdue') continue;
         if (spawned.has(row.key)) continue;
         spawned.add(row.key);
-        const extDue = frequency === '15days'
-          ? roundUpCutoff(addDays(currentLastDate, intervalDays))
-          : nextScheduleDate(currentLastDate, frequency, monthlyAnchorDay || 30);
+        let prevWasFirst = true;
+        if (anchors) {
+          const pf = safeDay(currentLastDate.getFullYear(), currentLastDate.getMonth(), anchors.firstDay);
+          prevWasFirst = currentLastDate.getDate() === pf;
+        }
+        const extDue = nextExtensionDate(currentLastDate, frequency, anchors, prevWasFirst);
         const extIndex = allRows.length + 1;
-        allRows.push({
-          key: 'ext_row' + (allRows.length - baseRows.length),
-          index: extIndex, dueDate: extDue, principalPortion: principalEachBase,
-          interest: interestEach, paymentDue: principalEachBase + interestEach, isExt: true, originKey: row.key
-        });
+        allRows.push({ key: 'ext_row' + (allRows.length - baseRows.length), index: extIndex, dueDate: extDue, principalPortion: principalEachBase, interest: interestEach, paymentDue: principalEachBase + interestEach, isExt: true, originKey: row.key });
         currentLastDate = extDue;
         spawnedThisPass = true;
       }
       if (!spawnedThisPass) break;
     }
-    return { allRows, baseRows, principalEachBase, intervalDays, interestEach };
+    return { allRows, baseRows, principalEachBase, interestEach };
   }
 
   function collectAllDueEntries() {
@@ -956,14 +1057,11 @@
   function getClientSortParts(clientName) {
     const name = String(clientName || 'Unnamed client').trim();
     const match = name.match(/^(\d+(?:\.\d+)?)\s+(.+)$/);
-    return match
-      ? { name: match[2].trim(), number: Number(match[1]) }
-      : { name, number: Number.NEGATIVE_INFINITY };
+    return match ? { name: match[2].trim(), number: Number(match[1]) } : { name, number: Number.NEGATIVE_INFINITY };
   }
 
   function compareClientRecords(a, b) {
-    const aParts = getClientSortParts(a.name);
-    const bParts = getClientSortParts(b.name);
+    const aParts = getClientSortParts(a.name), bParts = getClientSortParts(b.name);
     const nameOrder = aParts.name.localeCompare(bParts.name, undefined, { sensitivity: 'base', numeric: true });
     if (nameOrder !== 0) return nameOrder;
     const numberOrder = aParts.number - bParts.number;
@@ -981,29 +1079,20 @@
     [...savedRecords].sort(compareClientRecords).forEach(rec => {
       const card = document.createElement('div');
       card.className = 'record-card' + (rec.id === currentRecordId ? ' active' : '');
-      
       const amount = rec.inputs.amount ? money(rec.inputs.amount) : '';
-      
-      card.innerHTML = `
-        <div class="card-info">
-          <span class="card-name">${escapeHtml(rec.name || 'Unnamed client')}</span>
-          <span class="card-amount">${amount}</span>
-        </div>
-        <span class="card-delete" title="Delete record"><i class="fas fa-trash-alt"></i></span>
-      `;
+      card.innerHTML = `<div class="card-info"><span class="card-name">${escapeHtml(rec.name || 'Unnamed client')}</span><span class="card-amount">${amount}</span></div><span class="card-delete" title="Delete record"><i class="fas fa-trash-alt"></i></span>`;
       card.addEventListener('click', (e) => {
         if (e.target.closest('.card-delete')) {
           e.stopPropagation();
-          if (confirm(`Delete record for “${rec.name || 'Unnamed client'}”? This cannot be undone.`)) {
+          if (confirm(`Delete record for "${rec.name || 'Unnamed client'}"? This cannot be undone.`)) {
             deleteRecordFromSupabase(rec.id);
           }
         } else {
           currentRecordId = rec.id;
           recordState = rec.recordState ? { ...rec.recordState } : {};
           setFormInputs(rec.inputs);
-          renderAdmin();
-          renderRecordsGrid();
-          switchTab('calculatorTab');
+          $('clientNotes').value = rec.notes || '';
+          renderAdmin(); renderRecordsGrid(); switchTab('calculatorTab');
         }
       });
       grid.appendChild(card);
@@ -1014,17 +1103,19 @@
     return {
       client: $('client').value, bankType: $('bankType').value, bankName: $('bankName').value,
       bankNumber: $('bankNumber').value, guarantor: $('guarantor').value, refdate: $('refdate').value,
+      firstPaymentDate: $('firstPaymentDate').value,
       amount: $('amount').value, term: $('term').value, frequency: $('frequency').value, rate: $('rate').value
     };
   }
 
   function setFormInputs(inputs) {
-    ['client','bankType','bankName','bankNumber','guarantor','refdate','amount','term','frequency','rate']
-      .forEach(id => { const el = $(id); if (el && inputs[id] !== undefined) el.value = inputs[id]; });
+    ['client','bankType','bankName','bankNumber','guarantor','refdate','firstPaymentDate','amount','term','frequency','rate'].forEach(id => {
+      const el = $(id); if (el && inputs[id] !== undefined) el.value = inputs[id];
+    });
   }
 
   function clearForm() {
-    ['client','bankType','bankName','bankNumber','guarantor'].forEach(id => $(id).value = '');
+    ['client','bankType','bankName','bankNumber','guarantor','firstPaymentDate','clientNotes'].forEach(id => $(id).value = '');
     const today = new Date();
     $('refdate').value = localIso(today);
     $('amount').value = '10000'; $('term').value = '1'; $('frequency').value = 'biMonthly'; $('rate').value = '10';
@@ -1032,20 +1123,16 @@
 
   function renderAdmin() {
     const inputs = getFormInputs();
-    const { allRows, baseRows, principalEachBase, intervalDays, interestEach } = getAllRows(inputs, recordState);
-
+    const { allRows, principalEachBase, interestEach } = getAllRows(inputs, recordState);
     const principal = Math.round(Number(inputs.amount));
     const termValue = inputs.term;
     const is15 = termValue === '15days';
     const months = is15 ? 0 : Math.max(1, Number(termValue) || 1);
     const frequency = inputs.frequency;
-    const ratePct = Math.max(0, Number(inputs.rate) || 0);
-    const monthlyInterest = principal * ratePct / 100;
     const count = is15 ? 1 : (frequency === 'biMonthly' ? months * 2 : months);
-    const totalInterest = interestEach * count;
-
     const clientName = inputs.client.trim() || '—';
     const guarantorName = inputs.guarantor.trim() || '—';
+
     $('outClient').textContent = clientName;
     $('outBankType').textContent = inputs.bankType || '—';
     $('outBankName').textContent = inputs.bankName.trim() || '—';
@@ -1059,19 +1146,13 @@
 
     const tbody = $('scheduleRows');
     tbody.replaceChildren();
-
-    let dynPrincipalTotal = 0;
-    let dynInterestTotal = 0;
-    let dynPaymentTotal = 0;
+    let dynPrincipalTotal = 0, dynInterestTotal = 0, dynPaymentTotal = 0;
 
     allRows.forEach(row => {
       const k = row.key;
       const isExt = row.isExt;
       const status = recordState[k + '_status'] || 'pending';
-      
-      let pAmount = row.principalPortion;
-      let iAmount = row.interest;
-      
+      let pAmount = row.principalPortion, iAmount = row.interest;
       let hasAmountTyped = recordState[k + '_amount'] !== undefined && recordState[k + '_amount'] !== '';
       let actualAmountPaid = hasAmountTyped ? Number(recordState[k + '_amount']) : 0;
 
@@ -1081,13 +1162,9 @@
         dynPaymentTotal += hasAmountTyped ? actualAmountPaid : row.paymentDue;
       } else if (status === 'overdue') {
         let fee = hasAmountTyped ? actualAmountPaid : (Math.ceil(pAmount * 0.10) + iAmount);
-        dynPrincipalTotal += 0;
-        dynInterestTotal += fee; 
-        dynPaymentTotal += fee;
+        dynInterestTotal += fee; dynPaymentTotal += fee;
       } else {
-        dynPrincipalTotal += pAmount;
-        dynInterestTotal += iAmount;
-        dynPaymentTotal += row.paymentDue;
+        dynPrincipalTotal += pAmount; dynInterestTotal += iAmount; dynPaymentTotal += row.paymentDue;
       }
 
       const tr = document.createElement('tr');
@@ -1104,15 +1181,11 @@
       const tdDate = document.createElement('td');
       tdDate.textContent = fmtDate(row.dueDate);
 
-      let displayPrincipal = money(pAmount);
-      let displayInterest = money(iAmount);
-      let displayDue = money(row.paymentDue);
-
+      let displayPrincipal = money(pAmount), displayInterest = money(iAmount), displayDue = money(row.paymentDue);
       if (status === 'overdue') {
         displayPrincipal = '—';
         let fee = hasAmountTyped ? actualAmountPaid : (Math.ceil(pAmount * 0.10) + iAmount);
-        displayInterest = moneyFull(fee);
-        displayDue = moneyFull(fee);
+        displayInterest = moneyFull(fee); displayDue = moneyFull(fee);
       } else if (status === 'paid' && hasAmountTyped) {
         displayDue = moneyFull(actualAmountPaid);
         displayInterest = money(Math.max(0, actualAmountPaid - pAmount));
@@ -1137,74 +1210,43 @@
       const payDateMirror = document.createElement('span');
       payDateMirror.className = 'print-mirror';
       payDateMirror.textContent = recordState[k + '_paydate'] ? fmtDate(parseDate(recordState[k + '_paydate'])) : '—';
-      tdPayDate.appendChild(payDateIn);
-      tdPayDate.appendChild(payDateMirror);
+      tdPayDate.appendChild(payDateIn); tdPayDate.appendChild(payDateMirror);
 
       const tdAmt = document.createElement('td');
       tdAmt.className = 'num';
       const amtIn = document.createElement('input');
       amtIn.type = 'text';
       amtIn.className = 'record-input amount no-print';
-      
-      let initialRawVal = '';
-      if (recordState[k + '_amount'] !== undefined) {
-        initialRawVal = recordState[k + '_amount'];
-      } else {
-        if (status === 'paid') initialRawVal = row.paymentDue;
-        else if (status === 'overdue') initialRawVal = Math.ceil(pAmount * 0.10) + iAmount;
-      }
-
-      function formatInputValue(val) {
-        if (val === '' || val === null || val === undefined) return '';
-        const num = Number(val);
-        if (isNaN(num)) return val;
-        return '₱' + num.toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-      }
-      function unformatInputValue(str) {
-        if (!str) return '';
-        return str.replace(/[₱,\s]/g, '');
-      }
-
+      let initialRawVal = recordState[k + '_amount'] !== undefined ? recordState[k + '_amount'] : (status === 'paid' ? row.paymentDue : (status === 'overdue' ? Math.ceil(pAmount * 0.10) + iAmount : ''));
+      function formatInputValue(val) { if (val === '' || val == null) return ''; const num = Number(val); return isNaN(num) ? val : '₱' + num.toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+      function unformatInputValue(str) { return !str ? '' : str.replace(/[₱,\s]/g, ''); }
       amtIn.value = formatInputValue(initialRawVal);
       amtIn.addEventListener('focus', () => amtIn.value = unformatInputValue(amtIn.value));
       amtIn.addEventListener('blur', () => amtIn.value = formatInputValue(unformatInputValue(amtIn.value)));
       amtIn.addEventListener('input', () => {
-        const raw = unformatInputValue(amtIn.value);
-        recordState[k + '_amount'] = raw;
+        recordState[k + '_amount'] = unformatInputValue(amtIn.value);
         const m = tdAmt.querySelector('.print-mirror');
-        if (m) m.textContent = raw ? moneyFull(Number(raw)) : '—';
-        renderAdmin(); 
-        renderSummaryTab();
+        if (m) m.textContent = recordState[k + '_amount'] ? moneyFull(Number(recordState[k + '_amount'])) : '—';
+        renderAdmin(); renderSummaryTab();
       });
-
       const amtMirror = document.createElement('span');
       amtMirror.className = 'print-mirror';
       amtMirror.textContent = initialRawVal !== '' ? moneyFull(Number(initialRawVal)) : '—';
-      tdAmt.appendChild(amtIn);
-      tdAmt.appendChild(amtMirror);
+      tdAmt.appendChild(amtIn); tdAmt.appendChild(amtMirror);
 
       const tdStatus = document.createElement('td');
       tdStatus.className = 'pay-status';
       const sel = document.createElement('select');
       sel.className = 'no-print';
-      [['pending','— Pending —'],['paid','Paid'],['overdue','Overdue Fee']].forEach(([v,t]) => {
-        const o = document.createElement('option'); o.value = v; o.textContent = t; sel.appendChild(o);
-      });
+      [['pending','— Pending —'],['paid','Paid'],['overdue','Overdue Fee']].forEach(([v,t]) => { const o = document.createElement('option'); o.value = v; o.textContent = t; sel.appendChild(o); });
       sel.value = status;
       sel.classList.toggle('paid', status === 'paid');
       sel.classList.toggle('overdue', status === 'overdue');
-      sel.addEventListener('change', () => {
-        recordState[k + '_status'] = sel.value;
-        delete recordState[k + '_amount'];
-        renderAdmin();
-        renderSummaryTab();
-      });
-
+      sel.addEventListener('change', () => { recordState[k + '_status'] = sel.value; delete recordState[k + '_amount']; renderAdmin(); renderSummaryTab(); });
       const statusMirror = document.createElement('span');
       statusMirror.className = 'print-mirror';
       statusMirror.textContent = status === 'paid' ? 'Paid' : status === 'overdue' ? 'Overdue Fee' : '—';
-      tdStatus.appendChild(sel);
-      tdStatus.appendChild(statusMirror);
+      tdStatus.appendChild(sel); tdStatus.appendChild(statusMirror);
 
       tr.append(tdNum, tdDate, tdP, tdI, tdD, tdPayDate, tdAmt, tdStatus);
       tbody.appendChild(tr);
@@ -1213,185 +1255,255 @@
     $('principalOut').textContent = money(dynPrincipalTotal);
     $('interestOut').textContent = money(dynInterestTotal);
     $('totalOut').textContent = money(dynPaymentTotal);
-
     $('principalTotal').textContent = money(dynPrincipalTotal);
     $('interestTotal').textContent = money(dynInterestTotal);
     $('paymentTotal').textContent = money(dynPaymentTotal);
 
-    if (is15) {
-      $('calculationNote').textContent = `Term: 15 days · 1 payment.`;
-    } else if (frequency === 'biMonthly') {
-      $('calculationNote').textContent = `Term: ${months} month(s) · Bi-Monthly schedule (${count} payments).`;
-    } else {
-      $('calculationNote').textContent = `Term: ${months} month(s) · Monthly schedule (${count} payments).`;
-    }
+    if (is15) $('calculationNote').textContent = `Term: 15 days · 1 payment.`;
+    else if (frequency === 'biMonthly') $('calculationNote').textContent = `Term: ${months} month(s) · Bi-Monthly schedule (${count} payments).`;
+    else $('calculationNote').textContent = `Term: ${months} month(s) · Monthly schedule (${count} payments).`;
   }
 
   function renderSummaryTab() {
     if (!currentUser) return;
     const entries = collectAllDueEntries();
-    const now = new Date();
-    const curYear = now.getFullYear(), curMonth = now.getMonth();
+    
+    const yearFilter = $('summaryYearFilter').value;
+    const filterYear = yearFilter === 'all' ? null : Number(yearFilter);
 
-    // Portfolio metrics
-    let allPrincipalReleased = 0;
-    let allInterestReceived = 0;
-    let allPrincipalLeft = 0;
-    let allInterestLeft = 0;
-    let principalReturned = 0;
-
-    savedRecords.forEach(rec => {
-      const inputs = rec.inputs || {};
-      const rs = rec.recordState || {};
-      const { allRows } = getAllRows(inputs, rs);
-      
-      const recPrincipal = Math.round(Number(inputs.amount));
-      allPrincipalReleased += recPrincipal;
-
-      allRows.forEach(row => {
-        const status = rs[row.key + '_status'] || 'pending';
-        const amtOverride = rs[row.key + '_amount'];
-        const hasOverride = amtOverride !== undefined && amtOverride !== '';
-
-        if (status === 'paid') {
-          principalReturned += row.principalPortion;
-          const amountPaid = hasOverride ? Number(amtOverride) : row.paymentDue;
-          allInterestReceived += Math.max(0, amountPaid - row.principalPortion);
-        } else if (status === 'overdue') {
-          // Overdue means they paid the interest/fee, but NOT the principal.
-          const overdueFee = hasOverride ? Number(amtOverride) : Math.ceil(row.principalPortion * 0.10) + row.interest;
-          allInterestReceived += overdueFee;
-          allPrincipalLeft += row.principalPortion;
-          allInterestLeft += row.interest;
-        } else {
-          // Pending — still to collect principal + interest
-          allPrincipalLeft += row.principalPortion;
-          allInterestLeft += row.interest;
-        }
-      });
-    });
-
-    const totalPrincipalRevolving = allPrincipalReleased - principalReturned;
-
-    // Update HTML
-    $('kpiAllPrincipalReleased').textContent = money(allPrincipalReleased);
-    $('kpiAllInterestReceived').textContent = money(allInterestReceived);
-    $('kpiAllPrincipalLeft').textContent = money(allPrincipalLeft);
-    $('kpiAllInterestLeft').textContent = money(allInterestLeft);
-    $('kpiTotalPrincipalRevolving').textContent = money(totalPrincipalRevolving);
-
-    renderMonthlySummary();
-    renderCalendar(entries);
+    renderPortfolioSummary(filterYear); 
+    renderMonthlySummary(filterYear); 
+    renderCalendar(entries); 
     renderUpcomingList(entries);
   }
 
-  function renderMonthlySummary() {
-    const tbody = $('monthlySummaryRows');
-    tbody.innerHTML = '';
-    const monthData = {};
-
-    function getMonthKey(date) { return `${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,'0')}`; }
-    function ensureMonth(key) { if (!monthData[key]) monthData[key] = { released: 0, received: 0, principalRet: 0, profit: 0 }; return monthData[key]; }
-
+  function populateYearFilter() {
+    const yearSet = new Set();
     savedRecords.forEach(rec => {
-      const inputs = rec.inputs || {};
-      const rs = rec.recordState || {};
+      if (rec.inputs && rec.inputs.refdate) {
+        yearSet.add(new Date(rec.inputs.refdate).getFullYear());
+      }
+    });
+    const years = Array.from(yearSet).sort().reverse();
+    const select = $('summaryYearFilter');
+    const currentVal = select.value;
+    
+    select.innerHTML = '<option value="all">All Years</option>';
+    years.forEach(y => {
+      const opt = document.createElement('option');
+      opt.value = y;
+      opt.textContent = y;
+      select.appendChild(opt);
+    });
+    
+    if (years.includes(Number(currentVal))) {
+      select.value = currentVal;
+    } else if (years.length > 0) {
+      select.value = years[0];
+    }
+  }
+
+  function renderPortfolioSummary(filterYear) {
+    const tbody = $('portfolioSummaryRows');
+    tbody.innerHTML = '';
+    const yearData = {};
+    
+    function ensureYear(year) {
+      if (!yearData[year]) yearData[year] = { principalReleased: 0, principalCollected: 0, principalRemaining: 0, interestReceived: 0, interestToReceive: 0 };
+      return yearData[year];
+    }
+    
+    savedRecords.forEach(rec => {
+      const inputs = rec.inputs || {}, rs = rec.recordState || {};
       const { allRows } = getAllRows(inputs, rs);
-      const principal = Math.round(Number(inputs.amount));
-
+      const principal = Math.max(0, Math.round(Number(inputs.amount) || 0));
       const releaseDate = inputs.refdate ? parseDate(inputs.refdate) : new Date();
-      ensureMonth(getMonthKey(releaseDate)).released += principal;
-
+      const releaseYear = releaseDate.getFullYear();
+      
+      if (filterYear && releaseYear !== filterYear) return;
+      
+      const yearBucket = ensureYear(releaseYear);
+      yearBucket.principalReleased += principal;
+      
+      let loanPrincipalCollected = 0, loanInterestReceived = 0, loanInterestToReceive = 0;
       allRows.forEach(row => {
         const status = rs[row.key + '_status'] || 'pending';
-        if (status === 'pending') return;
-        const payKey = getMonthKey(row.dueDate);
-        const bucket = ensureMonth(payKey);
         const amtOverride = rs[row.key + '_amount'];
         const hasOverride = amtOverride !== undefined && amtOverride !== '';
-
+        const recordedAmount = hasOverride ? Math.max(0, Number(amtOverride) || 0) : null;
         if (status === 'paid') {
-          const amountPaid = hasOverride ? Number(amtOverride) : row.paymentDue;
-          bucket.received += amountPaid;
-          bucket.principalRet += row.principalPortion;
-          bucket.profit += Math.max(0, amountPaid - row.principalPortion);
+          const amountPaid = hasOverride ? recordedAmount : row.paymentDue;
+          const principalReceived = Math.min(row.principalPortion, amountPaid);
+          const interestReceived = Math.max(0, amountPaid - principalReceived);
+          loanPrincipalCollected += principalReceived; 
+          loanInterestReceived += interestReceived;
+          loanInterestToReceive += Math.max(0, row.interest - interestReceived);
         } else if (status === 'overdue') {
-          const overdueFee = hasOverride ? Number(amtOverride) : Math.ceil(row.principalPortion * 0.10) + row.interest;
-          bucket.received += overdueFee;
-          bucket.principalRet += 0;
-          bucket.profit += overdueFee;
+          const overdueReceived = hasOverride ? recordedAmount : Math.ceil(row.principalPortion * 0.10) + row.interest;
+          loanInterestReceived += overdueReceived; 
+          loanInterestToReceive += row.interest;
+        } else {
+          loanInterestToReceive += row.interest;
         }
       });
+      
+      yearBucket.principalCollected += loanPrincipalCollected;
+      yearBucket.interestReceived += loanInterestReceived;
+      yearBucket.interestToReceive += loanInterestToReceive;
+      yearBucket.principalRemaining += Math.max(0, principal - loanPrincipalCollected);
     });
-
-    const sortedKeys = Object.keys(monthData).sort().reverse();
-    if (sortedKeys.length === 0) {
-      tbody.innerHTML = '<tr><td colspan="5" style="text-align:center; padding: 20px; color: var(--muted);">No financial data yet.</td></tr>';
-      return;
+    
+    const years = Object.keys(yearData).sort().reverse();
+    if (!years.length) { 
+      tbody.innerHTML = '<tr><td colspan="6" style="text-align:center; padding: 20px; color: var(--muted);">No loan data yet.</td></tr>'; 
+      return; 
     }
-
-    const monthNames = ['January','February','March','April','May','June','July','August','September','October','November','December'];
-    sortedKeys.forEach(key => {
-      const [year, month] = key.split('-');
-      const mName = `${monthNames[parseInt(month)-1]} ${year}`;
-      const data = monthData[key];
+    
+    years.forEach(year => {
+      const d = yearData[year];
       const tr = document.createElement('tr');
-      tr.innerHTML = `
-        <td style="font-weight:600;">${mName}</td>
-        <td class="num">${money(data.released)}</td>
-        <td class="num" style="color:var(--ok); font-weight:600;">${money(data.received)}</td>
-        <td class="num">${money(data.principalRet)}</td>
-        <td class="num" style="color:var(--accent); font-weight:600;">${money(data.profit)}</td>
-      `;
+      tr.innerHTML = `<td style="font-weight:600;">${year}</td><td class="num">${money(d.principalReleased)}</td><td class="num">${money(d.principalCollected)}</td><td class="num">${money(d.principalRemaining)}</td><td class="num">${money(d.interestReceived)}</td><td class="num">${money(d.interestToReceive)}</td>`;
       tbody.appendChild(tr);
     });
   }
 
-  function renderCalendar(entries) {
-    if (calYear === undefined || calMonth === undefined) {
-      const now = new Date(); calYear = now.getFullYear(); calMonth = now.getMonth();
+  function renderMonthlySummary(filterYear) {
+    const tbody = $('monthlySummaryRows'), tfoot = $('monthlySummaryFooter');
+    tbody.innerHTML = ''; tfoot.innerHTML = '';
+    const monthData = {};
+    function getMonthKey(date) { return `${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,'0')}`; }
+    function ensureMonth(key) {
+      if (!monthData[key]) monthData[key] = { released: 0, received: 0, principalRet: 0, profit: 0, expectedInterest: 0 };
+      return monthData[key];
     }
+    
+    savedRecords.forEach(rec => {
+      const inputs = rec.inputs || {}, rs = rec.recordState || {};
+      const { allRows } = getAllRows(inputs, rs);
+      const principal = Math.max(0, Math.round(Number(inputs.amount) || 0));
+      const releaseDate = inputs.refdate ? parseDate(inputs.refdate) : new Date();
+      const releaseYear = releaseDate.getFullYear();
+      
+      if (filterYear && releaseYear !== filterYear) return;
+      
+      ensureMonth(getMonthKey(releaseDate)).released += principal;
+      
+      allRows.forEach(row => {
+        const status = rs[row.key + '_status'] || 'pending';
+        const bucket = ensureMonth(getMonthKey(row.dueDate));
+        const amtOverride = rs[row.key + '_amount'];
+        const hasOverride = amtOverride !== undefined && amtOverride !== '';
+        const recordedAmount = hasOverride ? Math.max(0, Number(amtOverride) || 0) : null;
+        if (status === 'paid') {
+          const amountPaid = hasOverride ? recordedAmount : row.paymentDue;
+          const principalReceived = Math.min(row.principalPortion, amountPaid);
+          const interestReceived = Math.max(0, amountPaid - principalReceived);
+          bucket.received += amountPaid; bucket.principalRet += principalReceived; bucket.profit += interestReceived;
+          bucket.expectedInterest += Math.max(0, row.interest - interestReceived);
+        } else if (status === 'overdue') {
+          const overdueReceived = hasOverride ? recordedAmount : Math.ceil(row.principalPortion * 0.10) + row.interest;
+          bucket.received += overdueReceived; bucket.profit += overdueReceived;
+        } else {
+          bucket.expectedInterest += row.interest;
+        }
+      });
+    });
+    
+    const sortedKeys = Object.keys(monthData).sort().reverse();
+    if (!sortedKeys.length) { 
+      tbody.innerHTML = '<tr><td colspan="6" style="text-align:center; padding: 20px; color: var(--muted);">No financial data yet.</td></tr>'; 
+      return; 
+    }
+    
+    let totalReleased = 0, totalReceived = 0, totalPrincipalRet = 0, totalProfit = 0, totalExpectedInterest = 0;
     const monthNames = ['January','February','March','April','May','June','July','August','September','October','November','December'];
-    $('monthLabel').textContent = `${monthNames[calMonth]} ${calYear}`;
-
-    const grid = $('calGrid');
-    grid.innerHTML = '';
-    ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].forEach(h => {
-      const div = document.createElement('div'); div.className = 'cal-head'; div.textContent = h; grid.appendChild(div);
+    
+    // Group by year
+    const yearGroups = {};
+    sortedKeys.forEach(key => {
+      const [year] = key.split('-');
+      if (!yearGroups[year]) yearGroups[year] = [];
+      yearGroups[year].push(key);
     });
 
+    const currentYear = new Date().getFullYear().toString();
+
+    Object.keys(yearGroups).sort().reverse().forEach(year => {
+      let yReleased = 0, yReceived = 0, yPrincipalRet = 0, yProfit = 0, yExpected = 0;
+      
+      // Calculate year totals
+      yearGroups[year].forEach(key => {
+        const d = monthData[key];
+        yReleased += d.released; yReceived += d.received; yPrincipalRet += d.principalRet;
+        yProfit += d.profit; yExpected += d.expectedInterest;
+      });
+      
+      // Update grand totals
+      totalReleased += yReleased; totalReceived += yReceived; totalPrincipalRet += yPrincipalRet;
+      totalProfit += yProfit; totalExpectedInterest += yExpected;
+
+      // Is this year expanded? Default to true if current year, false otherwise.
+      const isExpanded = (filterYear !== null) || (year === currentYear);
+      
+      // Create Year Header Row
+      const yTr = document.createElement('tr');
+      yTr.className = 'year-header' + (isExpanded ? '' : ' collapsed');
+      yTr.innerHTML = `
+        <td><i class="fas fa-chevron-down toggle-icon"></i> ${year} Totals</td>
+        <td class="num year-totals">${money(yReleased)}</td>
+        <td class="num year-totals">${money(yReceived)}</td>
+        <td class="num year-totals">${money(yPrincipalRet)}</td>
+        <td class="num year-totals">${money(yProfit)}</td>
+        <td class="num year-totals">${money(yExpected)}</td>
+      `;
+      
+      yTr.addEventListener('click', () => {
+        const isHidden = yTr.classList.toggle('collapsed');
+        yearGroups[year].forEach(mKey => {
+          const row = document.getElementById('m-' + mKey);
+          if (row) row.classList.toggle('hidden', isHidden);
+        });
+      });
+      tbody.appendChild(yTr);
+
+      // Create Month Rows
+      yearGroups[year].forEach(key => {
+        const [y, month] = key.split('-');
+        const d = monthData[key];
+        const tr = document.createElement('tr');
+        tr.id = 'm-' + key;
+        tr.className = 'month-row' + (isExpanded ? '' : ' hidden');
+        tr.innerHTML = `<td style="padding-left: 24px;">${monthNames[Number(month)-1]} ${year}</td><td class="num">${money(d.released)}</td><td class="num">${money(d.received)}</td><td class="num">${money(d.principalRet)}</td><td class="num">${money(d.profit)}</td><td class="num">${money(d.expectedInterest)}</td>`;
+        tbody.appendChild(tr);
+      });
+    });
+    
+    tfoot.innerHTML = `<tr><th>GRAND TOTAL</th><th class="num">${money(totalReleased)}</th><th class="num">${money(totalReceived)}</th><th class="num">${money(totalPrincipalRet)}</th><th class="num">${money(totalProfit)}</th><th class="num">${money(totalExpectedInterest)}</th></tr>`;
+  }
+
+  function renderCalendar(entries) {
+    if (calYear === undefined || calMonth === undefined) { const now = new Date(); calYear = now.getFullYear(); calMonth = now.getMonth(); }
+    const monthNames = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+    $('monthLabel').textContent = `${monthNames[calMonth]} ${calYear}`;
+    const grid = $('calGrid'); grid.innerHTML = '';
+    ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].forEach(h => { const div = document.createElement('div'); div.className = 'cal-head'; div.textContent = h; grid.appendChild(div); });
     const first = new Date(calYear, calMonth, 1);
     const startDay = first.getDay();
     const daysInMonth = lastDayOfMonth(calYear, calMonth);
     const prevMonthDays = lastDayOfMonth(calYear, calMonth - 1 < 0 ? 11 : calMonth - 1);
     const totalCells = Math.ceil((startDay + daysInMonth) / 7) * 7;
     const today = new Date();
-
     for (let i = 0; i < totalCells; i++) {
       let dayNum, cellMonth = calMonth, cellYear = calYear, otherMonth = false;
-      if (i < startDay) {
-        dayNum = prevMonthDays - startDay + i + 1;
-        cellMonth = calMonth - 1;
-        if (cellMonth < 0) { cellMonth = 11; cellYear--; }
-        otherMonth = true;
-      } else if (i >= startDay + daysInMonth) {
-        dayNum = i - (startDay + daysInMonth) + 1;
-        cellMonth = calMonth + 1;
-        if (cellMonth > 11) { cellMonth = 0; cellYear++; }
-        otherMonth = true;
-      } else { dayNum = i - startDay + 1; }
-
+      if (i < startDay) { dayNum = prevMonthDays - startDay + i + 1; cellMonth = calMonth - 1; if (cellMonth < 0) { cellMonth = 11; cellYear--; } otherMonth = true; }
+      else if (i >= startDay + daysInMonth) { dayNum = i - (startDay + daysInMonth) + 1; cellMonth = calMonth + 1; if (cellMonth > 11) { cellMonth = 0; cellYear++; } otherMonth = true; }
+      else { dayNum = i - startDay + 1; }
       const cellDate = new Date(cellYear, cellMonth, dayNum);
       const cell = document.createElement('div');
       cell.className = 'cal-day';
       if (otherMonth) cell.classList.add('other-month');
       if (!otherMonth && sameDay(cellDate, today)) cell.classList.add('today');
-
-      const dayLabel = document.createElement('div');
-      dayLabel.className = 'day-num';
-      dayLabel.textContent = String(dayNum);
-      cell.appendChild(dayLabel);
-
+      const dayLabel = document.createElement('div'); dayLabel.className = 'day-num'; dayLabel.textContent = String(dayNum); cell.appendChild(dayLabel);
       entries.forEach(e => {
         if (sameDay(e.dueDate, cellDate)) {
           const entry = document.createElement('div');
@@ -1400,16 +1512,9 @@
           else if (e.status === 'overdue') entry.classList.add('overdue');
           entry.innerHTML = `<span class="entry-name">${escapeHtml(e.clientName)}</span><span class="entry-amount">${money(e.amount)}</span>`;
           entry.addEventListener('click', (ev) => {
-            ev.stopPropagation(); 
-            switchTab('calculatorTab'); 
+            ev.stopPropagation(); switchTab('calculatorTab');
             const rec = savedRecords.find(r => r.id === e.recordId);
-            if (rec) {
-              currentRecordId = rec.id;
-              recordState = rec.recordState ? { ...rec.recordState } : {};
-              setFormInputs(rec.inputs);
-              renderAdmin();
-              renderRecordsGrid();
-            }
+            if (rec) { currentRecordId = rec.id; recordState = rec.recordState ? { ...rec.recordState } : {}; setFormInputs(rec.inputs); $('clientNotes').value = rec.notes || ''; renderAdmin(); renderRecordsGrid(); }
           });
           cell.appendChild(entry);
         }
@@ -1419,16 +1524,10 @@
   }
 
   function renderUpcomingList(entries) {
-    const list = $('upcomingList');
-    list.innerHTML = '';
+    const list = $('upcomingList'); list.innerHTML = '';
     const now = new Date();
     const upcoming = entries.filter(e => e.status !== 'paid').sort((a,b) => a.dueDate - b.dueDate).slice(0, 20);
-
-    if (!upcoming.length) {
-      list.innerHTML = '<div class="empty-state"><i class="fas fa-check-circle" style="color:var(--ok);"></i><p>All caught up! No pending due dates.</p></div>';
-      return;
-    }
-
+    if (!upcoming.length) { list.innerHTML = '<div class="empty-state"><i class="fas fa-check-circle" style="color:var(--ok);"></i><p>All caught up! No pending due dates.</p></div>'; return; }
     upcoming.forEach(e => {
       const item = document.createElement('div');
       item.className = 'upcoming-item';
@@ -1438,24 +1537,11 @@
       else if (daysDiff === 0) { daysLabel = 'Today'; daysClass = 'urgent'; }
       else if (daysDiff === 1) { daysLabel = 'Tomorrow'; }
       else { daysLabel = `in ${daysDiff}d`; }
-
-      item.innerHTML = `
-        <span class="up-date">${fmtShort(e.dueDate)}</span>
-        <span class="up-name">${escapeHtml(e.clientName)}${e.isExt ? ' <span class="badge" style="font-size:9px;"><i class="fas fa-clock"></i>EXT</span>' : ''}</span>
-        <span class="up-amount">${money(e.amount)}</span>
-        <span class="up-status ${e.status}">${e.status}</span>
-        <span class="up-days ${daysClass}">${daysLabel}</span>
-      `;
-      item.addEventListener('click', () => { 
-        switchTab('calculatorTab'); 
+      item.innerHTML = `<span class="up-date">${fmtShort(e.dueDate)}</span><span class="up-name">${escapeHtml(e.clientName)}${e.isExt ? ' <span class="badge" style="font-size:9px;"><i class="fas fa-clock"></i>EXT</span>' : ''}</span><span class="up-amount">${money(e.amount)}</span><span class="up-status ${e.status}">${e.status}</span><span class="up-days ${daysClass}">${daysLabel}</span>`;
+      item.addEventListener('click', () => {
+        switchTab('calculatorTab');
         const rec = savedRecords.find(r => r.id === e.recordId);
-        if (rec) {
-          currentRecordId = rec.id;
-          recordState = rec.recordState ? { ...rec.recordState } : {};
-          setFormInputs(rec.inputs);
-          renderAdmin();
-          renderRecordsGrid();
-        }
+        if (rec) { currentRecordId = rec.id; recordState = rec.recordState ? { ...rec.recordState } : {}; setFormInputs(rec.inputs); $('clientNotes').value = rec.notes || ''; renderAdmin(); renderRecordsGrid(); }
       });
       list.appendChild(item);
     });
@@ -1464,45 +1550,35 @@
   function switchTab(tabId) {
     document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === tabId));
     document.querySelectorAll('.tab-pane').forEach(p => p.classList.toggle('active', p.id === tabId));
-    if (tabId === 'summaryTab') renderSummaryTab();
+    if (tabId === 'summaryTab') {
+      populateYearFilter();
+      renderSummaryTab();
+    }
   }
 
   function newRecord() {
-    currentRecordId = null;
-    recordState = {};
-    clearForm();
-    renderAdmin();
-    renderRecordsGrid();
-    switchTab('calculatorTab');
+    currentRecordId = null; recordState = {}; clearForm(); renderAdmin(); renderRecordsGrid(); switchTab('calculatorTab');
   }
 
   function bindEvents() {
     ['pub_amount', 'pub_term', 'pub_frequency', 'pub_refdate'].forEach(id => {
-      $(id).addEventListener('input', renderPublic);
-      $(id).addEventListener('change', renderPublic);
+      $(id).addEventListener('input', renderPublic); $(id).addEventListener('change', renderPublic);
     });
-
-    ['client','bankType','bankName','bankNumber','guarantor','refdate','amount','term','frequency','rate']
-      .forEach(id => {
-        const el = $(id);
-        el.addEventListener('input', renderAdmin);
-        el.addEventListener('change', renderAdmin);
-      });
-
+    ['client','bankType','bankName','bankNumber','guarantor','refdate','firstPaymentDate','amount','term','frequency','rate'].forEach(id => {
+      const el = $(id); el.addEventListener('input', renderAdmin); el.addEventListener('change', renderAdmin);
+    });
     $('amount').addEventListener('change', () => {
       let v = Math.round(Number($('amount').value));
       if (!Number.isFinite(v) || v < 1) v = 1;
-      $('amount').value = String(v);
-      renderAdmin();
+      $('amount').value = String(v); renderAdmin();
     });
-
     $('printBtn').addEventListener('click', () => window.print());
     $('saveRecordBtn').addEventListener('click', saveRecordToSupabase);
     $('resetBtn').addEventListener('click', () => {
       if (!confirm('Reset the current form? Unsaved changes will be lost.')) return;
       if (currentRecordId) {
         const rec = savedRecords.find(r => r.id === currentRecordId);
-        if (rec) { setFormInputs(rec.inputs); recordState = rec.recordState ? { ...rec.recordState } : {}; renderAdmin(); return; }
+        if (rec) { setFormInputs(rec.inputs); recordState = rec.recordState ? { ...rec.recordState } : {}; $('clientNotes').value = rec.notes || ''; renderAdmin(); return; }
       }
       clearForm(); recordState = {}; renderAdmin();
     });
@@ -1510,43 +1586,28 @@
       if (!currentRecordId) { alert('No record is currently loaded.'); return; }
       const rec = savedRecords.find(r => r.id === currentRecordId);
       const name = rec ? (rec.name || 'Unnamed client') : 'this record';
-      if (!confirm(`Delete “${name}”? This cannot be undone.`)) return;
+      if (!confirm(`Delete "${name}"? This cannot be undone.`)) return;
       deleteRecordFromSupabase(currentRecordId);
     });
     $('newRecordBtn').addEventListener('click', newRecord);
+    document.querySelectorAll('.tab-btn').forEach(btn => { btn.addEventListener('click', () => switchTab(btn.dataset.tab)); });
+    
+    // Year filter event listener
+    $('summaryYearFilter').addEventListener('change', renderSummaryTab);
 
-    document.querySelectorAll('.tab-btn').forEach(btn => {
-      btn.addEventListener('click', () => switchTab(btn.dataset.tab));
-    });
-
-    $('prevMonth').addEventListener('click', () => {
-      calMonth--;
-      if (calMonth < 0) { calMonth = 11; calYear--; }
-      renderSummaryTab();
-    });
-    $('nextMonth').addEventListener('click', () => {
-      calMonth++;
-      if (calMonth > 11) { calMonth = 0; calYear++; }
-      renderSummaryTab();
-    });
-    $('todayBtn').addEventListener('click', () => {
-      const now = new Date(); calYear = now.getFullYear(); calMonth = now.getMonth(); renderSummaryTab();
-    });
+    $('prevMonth').addEventListener('click', () => { calMonth--; if (calMonth < 0) { calMonth = 11; calYear--; } renderSummaryTab(); });
+    $('nextMonth').addEventListener('click', () => { calMonth++; if (calMonth > 11) { calMonth = 0; calYear++; } renderSummaryTab(); });
+    $('todayBtn').addEventListener('click', () => { const now = new Date(); calYear = now.getFullYear(); calMonth = now.getMonth(); renderSummaryTab(); });
   }
 
   window.addEventListener('DOMContentLoaded', () => {
-    const today = new Date();
-    const iso = localIso(today);
-    
-    $('pub_refdate').value = iso;
-    renderPublic();
-
+    const today = new Date(); const iso = localIso(today);
+    $('pub_refdate').value = iso; renderPublic();
     $('refdate').value = iso;
     const now = new Date(); calYear = now.getFullYear(); calMonth = now.getMonth();
     renderAdmin();
-
     bindEvents();
-    checkAuth(); 
+    checkAuth();
   });
 </script>
 </body>
