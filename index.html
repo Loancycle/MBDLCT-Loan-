@@ -1307,58 +1307,81 @@
     const tbody = $('portfolioSummaryRows');
     tbody.innerHTML = '';
     const yearData = {};
-    
+
     function ensureYear(year) {
-      if (!yearData[year]) yearData[year] = { principalReleased: 0, principalCollected: 0, principalRemaining: 0, interestReceived: 0, interestToReceive: 0 };
+      if (!yearData[year]) {
+        yearData[year] = {
+          principalReleased: 0,
+          principalCollected: 0,
+          principalRemaining: 0,
+          interestReceived: 0,
+          interestToReceive: 0
+        };
+      }
       return yearData[year];
     }
-    
+
     savedRecords.forEach(rec => {
-      const inputs = rec.inputs || {}, rs = rec.recordState || {};
+      const inputs = rec.inputs || {};
+      const rs = rec.recordState || {};
       const { allRows } = getAllRows(inputs, rs);
       const principal = Math.max(0, Math.round(Number(inputs.amount) || 0));
       const releaseDate = inputs.refdate ? parseDate(inputs.refdate) : new Date();
       const releaseYear = releaseDate.getFullYear();
-      
+
       if (filterYear && releaseYear !== filterYear) return;
-      
+
       const yearBucket = ensureYear(releaseYear);
       yearBucket.principalReleased += principal;
-      
-      let loanPrincipalCollected = 0, loanInterestReceived = 0, loanInterestToReceive = 0;
+
+      let loanPrincipalCollected = 0;
+      let loanInterestReceived = 0;
+      let loanInterestToReceive = 0;
+
       allRows.forEach(row => {
         const status = rs[row.key + '_status'] || 'pending';
         const amtOverride = rs[row.key + '_amount'];
         const hasOverride = amtOverride !== undefined && amtOverride !== '';
         const recordedAmount = hasOverride ? Math.max(0, Number(amtOverride) || 0) : null;
+
         if (status === 'paid') {
           const amountPaid = hasOverride ? recordedAmount : row.paymentDue;
           const principalReceived = Math.min(row.principalPortion, amountPaid);
           const interestReceived = Math.max(0, amountPaid - principalReceived);
-          loanPrincipalCollected += principalReceived; 
+
+          // Preserve the original interest-received calculation.
+          loanPrincipalCollected += principalReceived;
           loanInterestReceived += interestReceived;
+
+          // Only the unpaid balance of a paid installment remains collectible.
           loanInterestToReceive += Math.max(0, row.interest - interestReceived);
         } else if (status === 'overdue') {
-          const overdueReceived = hasOverride ? recordedAmount : Math.ceil(row.principalPortion * 0.10) + row.interest;
-          loanInterestReceived += overdueReceived; 
-          loanInterestToReceive += row.interest;
+          const overdueReceived = hasOverride
+            ? recordedAmount
+            : Math.ceil(row.principalPortion * 0.10) + row.interest;
+
+          // Preserve the original overdue amount counted as received.
+          loanInterestReceived += overdueReceived;
+
+          // Match Monthly Financial Summary: overdue rows do not add to Interest Expected.
         } else {
           loanInterestToReceive += row.interest;
         }
       });
-      
+
       yearBucket.principalCollected += loanPrincipalCollected;
       yearBucket.interestReceived += loanInterestReceived;
       yearBucket.interestToReceive += loanInterestToReceive;
       yearBucket.principalRemaining += Math.max(0, principal - loanPrincipalCollected);
     });
-    
+
     const years = Object.keys(yearData).sort().reverse();
-    if (!years.length) { 
-      tbody.innerHTML = '<tr><td colspan="6" style="text-align:center; padding: 20px; color: var(--muted);">No loan data yet.</td></tr>'; 
-      return; 
+
+    if (!years.length) {
+      tbody.innerHTML = '<tr><td colspan="6" style="text-align:center; padding: 20px; color: var(--muted);">No loan data yet.</td></tr>';
+      return;
     }
-    
+
     years.forEach(year => {
       const d = yearData[year];
       const tr = document.createElement('tr');
